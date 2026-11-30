@@ -4,6 +4,6 @@ services:
   ifconfig:
     image: georgyo/ifconfig.io
     ports:
-      - 80:8080
+      - "${HOST_PORT:-80}:8080"
     env_file:
       - ./.env

@@ -1,7 +1,6 @@
 #!/bin/bash
+set -euo pipefail
 
-chmod 644 sockperf.service
-cp sockperf.service /etc/systemd/system/
+install -m 0644 "$(dirname "$0")/sockperf.service" /etc/systemd/system/sockperf.service
 systemctl daemon-reload
-systemctl enable sockperf.service
-systemctl start sockperf.service
+systemctl enable --now sockperf.service

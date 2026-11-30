@@ -18,4 +18,5 @@ sudo apt-get update
 
 sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
-sudo usermod -aG docker ${USER}
+# Optional: membership in the docker group grants root-equivalent access.
+# sudo usermod -aG docker "$USER"

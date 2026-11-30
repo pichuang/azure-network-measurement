@@ -1,6 +1,7 @@
 *** Alerts ***
-to = alertee@address.somewhere
-from = smokealert@company.xy
+# Set your own recipient and sender before enabling alerts.
+to = admin@example.com
+from = alerts@example.com
 
 +someloss
 type = loss
