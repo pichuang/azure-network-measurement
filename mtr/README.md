@@ -17,7 +17,17 @@
 | X            |           | Worst Jitter         | The worst jitter recorded.               | 最差抖動                             |
 | I            |           | Interarrival Jitter  | The jitter between packet arrivals.      | 封包到達間隔抖動                     |
 
-## Command
-```bash 
-sudo mtr -zb -o "LSDR BWV JM"
+## Run a measurement
+
+On Ubuntu, install `mtr`. From the repository root, run `mtr-adhoc.sh` for an interactive measurement. Pass a target IP address or omit it to use the script's default. Press `q` to quit.
+
+```bash
+sudo apt install -y mtr
+bash mtr/mtr-adhoc.sh 8.8.8.8
+```
+
+To save TCP and ICMP reports in `mtr/report/`, run:
+
+```bash
+sudo bash mtr/mtr-report.sh
 ```

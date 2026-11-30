@@ -2,6 +2,8 @@
 #
 # https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-test-latency?tabs=linux
 #
+set -euo pipefail
+
 #Ubuntu - Install Git and other helpful tools
 sudo apt-get install build-essential -y
 sudo apt-get install git -y -q

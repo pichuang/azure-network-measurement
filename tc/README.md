@@ -1,35 +1,48 @@
 # tc
 
-## Wipe out all rules
+## Set the interface and target
+
+Run these examples on a Linux test host. Set `DEV` to your own network interface and `TARGET` to your own ping target, or keep the public DNS address for this example. Each `netem` command changes outbound traffic on `DEV`.
 
 ```bash
-tc qdisc del dev eth0 root
+DEV=eth0
+TARGET=8.8.8.8
 ```
 
-## Show config
+## Remove the root qdisc
+
+This command deletes only the root qdisc on `DEV` and its attached rules. It doesn't change other interfaces. Remove the test qdisc before trying another example.
 
 ```bash
-tc qdisc show dev eth0
+sudo tc qdisc del dev "$DEV" root
 ```
 
-## Common Command
+## Show the qdisc
+
+```bash
+tc qdisc show dev "$DEV"
+```
+
+## Common command
 
 ```bash
 LATENCY="100ms"
-tc qdisc add dev eth0 root netem delay $LATENCY 5ms 10%
+sudo tc qdisc add dev "$DEV" root netem delay "$LATENCY" 5ms 10%
 ```
 
-## 1. Latency
+## Delay
 
-### Use Case 1: Delay 100ms
+### Add 100 ms of delay
+
+Measure the baseline before you add the rule:
 
 ```bash
-tc qdisc add dev eth0 root delay 100ms
+ping -c 4 "$TARGET"
 ```
 
-```bash
-#Before
-root@vm-core-taiwannorth:~# ping 8.8.8.8 -c 4
+Example output:
+
+```text
 PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.
 64 bytes from 8.8.8.8: icmp_seq=1 ttl=54 time=33.5 ms
 64 bytes from 8.8.8.8: icmp_seq=2 ttl=54 time=30.3 ms
@@ -39,10 +52,18 @@ PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.
 --- 8.8.8.8 ping statistics ---
 4 packets transmitted, 4 received, 0% packet loss, time 3000ms
 rtt min/avg/max/mdev = 30.155/31.228/33.528/1.363 ms
+```
 
-#After
-root@vm-core-taiwannorth:~# tc qdisc add dev eth0 root netem delay 100ms
-root@vm-core-taiwannorth:~# ping 8.8.8.8 -c 4
+Add the rule and measure again:
+
+```bash
+sudo tc qdisc add dev "$DEV" root netem delay 100ms
+ping -c 4 "$TARGET"
+```
+
+Example output:
+
+```text
 PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.
 64 bytes from 8.8.8.8: icmp_seq=1 ttl=54 time=130 ms
 64 bytes from 8.8.8.8: icmp_seq=2 ttl=54 time=130 ms
@@ -52,10 +73,18 @@ PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.
 --- 8.8.8.8 ping statistics ---
 4 packets transmitted, 4 received, 0% packet loss, time 3003ms
 rtt min/avg/max/mdev = 130.136/131.612/135.942/2.500 ms
+```
 
-# Clean
-root@vm-core-taiwannorth:~# tc qdisc del dev eth0 root
-root@vm-core-taiwannorth:~# ping 8.8.8.8 -c 4
+Remove the rule and verify that the latency returns to the baseline:
+
+```bash
+sudo tc qdisc del dev "$DEV" root
+ping -c 4 "$TARGET"
+```
+
+Example output:
+
+```text
 PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.
 64 bytes from 8.8.8.8: icmp_seq=1 ttl=54 time=30.1 ms
 64 bytes from 8.8.8.8: icmp_seq=2 ttl=54 time=30.1 ms
@@ -69,43 +98,42 @@ rtt min/avg/max/mdev = 30.096/31.351/35.044/2.132 ms
 
 ![](tc-100ms.png)
 
-
-### Use Case 2: Delay 100ms +- 10ms
+### Add 100 ms of delay with 10 ms of variation
 
 ```bash
-tc qdisc add dev eth0 root delay 100ms 10ms
+sudo tc qdisc add dev "$DEV" root netem delay 100ms 10ms
 ```
 
-### Use Case 3: Delay 100ms +- 10ms 10% correlation
+### Add variation with 10% correlation
 
 ```bash
-tc qdisc add dev eth0 root delay 100ms 10ms 10%
+sudo tc qdisc add dev "$DEV" root netem delay 100ms 10ms 10%
 ```
 
-## 2. Loss Rate
+## Packet loss
 
-### Use Case 1: Loss 0.1%
+### Drop 0.1% of packets
 
 ```bash
-tc qdisc add dev eth0 root netem loss 0.1%
+sudo tc qdisc add dev "$DEV" root netem loss 0.1%
 ```
 
-### Use Case 2: Loss 0.1% 10% correlation
+### Drop 0.1% of packets with 10% correlation
 
 ```bash
-tc qdisc add dev eth0 root netem loss 0.1% 10%
+sudo tc qdisc add dev "$DEV" root netem loss 0.1% 10%
 ```
 
-## 3. Duplicate
+## Packet duplication and corruption
 
-### Use Case 1: Duplicate 1%
+### Duplicate 1% of packets
 
 ```bash
-tc qdisc add dev eth0 root netem duplicate 1%
+sudo tc qdisc add dev "$DEV" root netem duplicate 1%
 ```
 
-### Use Case 2: Duplicate 0.1% corrupt packets
+### Corrupt 0.1% of packets（封包損毀）
 
 ```bash
-tc qdisc add dev eth0 root netem corrupt 0.1%
+sudo tc qdisc add dev "$DEV" root netem corrupt 0.1%
 ```

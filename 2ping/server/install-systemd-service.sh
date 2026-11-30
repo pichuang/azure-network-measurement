@@ -1,7 +1,6 @@
 #!/bin/bash
+set -euo pipefail
 
-chmod 644 2ping.service
-cp 2ping.service /etc/systemd/system/
+install -m 0644 "$(dirname "$0")/2ping.service" /etc/systemd/system/2ping.service
 systemctl daemon-reload
-systemctl enable 2ping.service
-systemctl start 2ping.service
+systemctl enable --now 2ping.service

@@ -2,10 +2,18 @@
 
 [upa/deadman](https://github.com/upa/deadman)
 
-## Installation
+## Install
+
+From the repository root on Ubuntu, run the installer. It installs `hping3` and clones deadman into `deadman/upstream/`.
 
 ```bash
-git clone https://github.com/upa/deadman
-cd deadman
-./deadman deadman.conf
+sudo apt update
+bash deadman/install-deadman.sh
+```
+
+Set the probe addresses in `deadman/azure.conf`, then run deadman from its upstream directory:
+
+```bash
+cd deadman/upstream
+sudo ./deadman ../azure.conf
 ```

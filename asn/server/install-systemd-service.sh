@@ -1,7 +1,6 @@
 #!/bin/bash
+set -euo pipefail
 
-chmod 644 asn.service
-cp asn.service /etc/systemd/system/
+install -m 0644 "$(dirname "$0")/asn.service" /etc/systemd/system/asn.service
 systemctl daemon-reload
-systemctl enable asn.service
-systemctl start asn.service
+systemctl enable --now asn.service

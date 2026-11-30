@@ -15,11 +15,28 @@ This repository contains a collection of tools and scripts to measure network pe
 
 讓主機可以被外部 traceroute / mtr / ping 正常探測到終點的設定、驗證方式，以及觀察探測的工具（ipwatch / scanlog / scanreport）：見 [probe-target/README.md](probe-target/README.md)。
 
-## Place
+## Configure targets
+
+Replace the example addresses with your own targets in the settings near the top of each file.
+
+| Tool | Where to set the target |
+| --- | --- |
+| 2ping | [`2ping/client/2ping-client-command.sh`](2ping/client/2ping-client-command.sh) |
+| iperf3 | [`iperf3/client/iperf3-client-command.sh`](iperf3/client/iperf3-client-command.sh) |
+| sockperf | [`sockperf/client/sockperf-client-command.sh`](sockperf/client/sockperf-client-command.sh) |
+| mtr | [`mtr/mtr-adhoc.sh`](mtr/mtr-adhoc.sh) and [`mtr/mtr-report.sh`](mtr/mtr-report.sh) |
+| deadman | Probe addresses in [`deadman/azure.conf`](deadman/azure.conf) |
+| asn | The lookup target you pass to `asn` |
+| SmokePing | `host` entries in [`smokeping/config/Targets`](smokeping/config/Targets) |
+| tc | `DEV` and the ping target in [`tc/README.md`](tc/README.md) |
+| ifconfig.io | No probe target. Set `HOSTNAME` in [`ifconfig-io/.env`](ifconfig-io/.env) if needed. |
+
+### Set source IP environment variables
+
+From the repository root in Bash, source the script to export `SOURCE_PRIVATE_IP` and `SOURCE_PUBLIC_IP` in the current shell:
 
 ```bash
-# Public Routing
-find . -type f -print0 | xargs -0 sed -i 's/70.157.24.53/70.157.24.204/g'
-# Private Routing
-find . -type f -print0 | xargs -0 sed -i 's/10.100.2.38/10.100.2.36/g'
+source ./update-source-ip.sh --public-source-ip 203.0.113.1
 ```
+
+Use `--private-source-ip` and `--public-source-ip` to override either value. If you omit an option, the script keeps its existing nonempty variable or uses the example default. These variables don't change your network interfaces, routes, or probe targets. Running the script with `bash` instead of `source` only prints the values; it can't export them to your current shell.

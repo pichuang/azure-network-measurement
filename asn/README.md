@@ -4,9 +4,10 @@
 
 ASN / RPKI validity / BGP stats / IPv4v6 / Prefix / ASPath / Organization / IP reputation / IP geolocation / IP fingerprinting / Network recon / lookup tool / Web traceroute server.
 
-## Installation
+## Install
+
+From the repository root on Ubuntu, run the installer. It downloads `asn` to a temporary file and installs `/usr/local/bin/asn` with mode `0755` only if `curl -fsSL` succeeds.
 
 ```bash
-apt -y install curl whois bind9-host mtr-tiny jq ipcalc grepcidr nmap ncat aha
-curl "https://raw.githubusercontent.com/nitefood/asn/master/asn" > /usr/bin/asn && chmod 0755 /usr/bin/asn
+sudo bash asn/install-asn-ubuntu.sh
 ```
