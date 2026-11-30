@@ -52,13 +52,18 @@ apt_install() {
 }
 
 offline_install() (
-    local bundle=$1
+    local bundle=$1 cache
     [[ -d $bundle/debs ]] || die "找不到 debs/，請解開離線安裝包後再執行。"
-    cd -- "$bundle"
+    bundle=$(cd -- "$bundle" && pwd -P)
     shopt -s nullglob
-    local debs=(./debs/*.deb)
+    local debs=("$bundle"/debs/*.deb)
     if (( ${#debs[@]} > 0 )); then
-        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-download -- "${debs[@]}" ||
+        # APT 在 --no-download 時仍要求套件已在快取中。
+        cache=$(mktemp -d)
+        trap 'rm -rf -- "$cache"' EXIT
+        ln -s -- "${debs[@]}" "$cache/"
+        DEBIAN_FRONTEND=noninteractive apt-get -o "Dir::Cache::archives=$cache" \
+            install -y --no-download -- "${debs[@]}" ||
             die "無法從 debs/ 安裝套件；請確認離線包符合目標 Ubuntu 版本和架構。"
     fi
 )

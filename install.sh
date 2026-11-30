@@ -197,7 +197,7 @@ bundle_tool() (
     scratch=$(mktemp -d "$out/.bundle-tmp.XXXXXXXX")
     trap 'rm -rf -- "$scratch"' EXIT
     mkdir -p -- "$scratch/root/debs"
-    COPYFILE_DISABLE=1 tar -C "$root" --exclude=.git -cf - -- "${files[@]}" |
+    COPYFILE_DISABLE=1 tar --no-acls --no-xattrs -C "$root" --exclude=.git -cf - -- "${files[@]}" |
         tar -C "$scratch/root" -xf -
 
     if [[ -n ${tool_packages[0]:-} ]]; then
@@ -214,7 +214,8 @@ bundle_tool() (
     fi
 
     archive="anm-$tool-ubuntu$ubuntu-$arch.tar.gz"
-    COPYFILE_DISABLE=1 tar -C "$scratch/root" -czf "$scratch/$archive" -- "${files[@]}" debs
+    COPYFILE_DISABLE=1 tar --no-acls --no-xattrs -C "$scratch/root" \
+        -czf "$scratch/$archive" -- "${files[@]}" debs
     mv -f -- "$scratch/$archive" "$out/$archive"
     log "已建立離線安裝包：$out/$archive"
 )
