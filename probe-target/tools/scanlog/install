@@ -11,6 +11,15 @@ config=/etc/default/scanlog
 for path in "$dest" "$dest/lib" "$dest/scanlog" "$logs" "$config"; do
     [[ ! -L $path ]] || { echo "錯誤：拒絕安裝至符號連結：$path" >&2; exit 1; }
 done
+for path in "$dest" "$dest/lib" "$dest/scanlog"; do
+    if [[ -e $path ]]; then
+        mode=$(stat -c %a -- "$path")
+        if [[ ! -d $path || ! -O $path ]] || (( (8#$mode & 0022) != 0 )); then
+            echo "錯誤：安裝目錄必須由 root 擁有，且其他使用者不可寫入：$path" >&2
+            exit 1
+        fi
+    fi
+done
 
 getent group scanlog >/dev/null || groupadd --system scanlog
 getent passwd scanlog >/dev/null ||

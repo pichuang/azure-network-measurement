@@ -1,6 +1,6 @@
 # annotate.awk — 把 `tcpdump -l -nn -tt` 的輸出翻譯成易讀的中文說明（ipwatch 使用）
 #
-# 用法：awk -v host=<主機IPv4> -v color=0|1 [-v gap=秒數] -f annotate.awk
+# 用法：gawk -v host=<主機IPv4> -v color=0|1 [-v gap=秒數] -f annotate.awk
 # 輸入：tcpdump 行，可夾雜 "TICK <epoch>" 行（由 ipwatch 每 0.5 秒送入，用來判定逾時）
 # 輸出：每個封包一行；探測 1 秒內沒有回應時，加印一行 NO-RESPONSE；
 #       封包停止 gap 秒（預設 2）且沒有待回應探測時，印一行分隔線區分測試組；結束時印出依埠統計。
@@ -23,7 +23,8 @@ function ts(t,    s, ms) {
 function emit(t, dir, proto, ports, flag, desc, c) {
     printf "%s%s  %s  %-4s %-14s %-13s %s%s\n", c, ts(t), dir, proto, ports, flag, desc, (c ? C_RST : "")
     fflush()
-    last_ev = t; sep_done = 0
+    if (t > last_ev) last_ev = t
+    sep_done = 0
 }
 
 # 把 "a.b.c.d.port" 拆成 IP 與埠；沒有埠時 port 為空字串
@@ -36,19 +37,35 @@ function split_ep(s, out,    n, p) {
 
 function add_port(port) { if (!(port in seen_port)) { seen_port[port] = 1 } }
 
-# 逾時判定：pending[key] = 探測時間；key 的格式為 "T|ip|sport|dport" 或 "U|ip|dport"
-function sweep(now,    k, parts, dport) {
+function flow(proto, a, b) {
+    return proto SUBSEP a["ip"] SUBSEP a["port"] SUBSEP b["ip"] SUBSEP b["port"]
+}
+
+function sweep(now,    k, parts, port, proto) {
     for (k in pending) {
-        if (now - pending[k] > TIMEOUT) {
-            split(k, parts, "|")
-            dport = (parts[1] == "T") ? parts[4] : parts[3]
-            emit(pending[k] + TIMEOUT, "⚠    ", (parts[1] == "T" ? "TCP" : "UDP"), "-> " dport,
+        if (now - pending[k] >= TIMEOUT) {
+            split(k, parts, SUBSEP)
+            proto = parts[1]
+            port = (parts[2] == host) ? parts[3] : parts[5]
+            emit(pending[k] + TIMEOUT, "⚠    ", proto, (proto == "ICMP" ? "-" : "-> " port),
                  "NO-RESPONSE", "無回應（可能被 UFW 丟棄）", C_WARN)
-            noresp[dport]++
-            add_port(dport)
+            if (proto == "ICMP") echo_miss++
+            else noresp[port]++
             delete pending[k]
         }
     }
+}
+
+# tcpdump 的單行 ICMP 摘要沒有原 UDP 來源埠，只在候選唯一時配對。
+function udp_unreachable(remote, local_ip, port,    k, parts, candidate) {
+    for (k in pending) {
+        split(k, parts, SUBSEP)
+        if (parts[1] == "UDP" && parts[2] == remote && parts[4] == local_ip && parts[5] == port) {
+            if (candidate != "") return
+            candidate = k
+        }
+    }
+    if (candidate != "") delete pending[candidate]
 }
 
 $1 == "TICK" {
@@ -65,11 +82,11 @@ $2 != "IP" { next }
 
 {
     t = $1 + 0
+    sweep(t)
     split_ep($3, src); split_ep($5, dst)
     inbound = (dst["ip"] == host)
     dir = inbound ? "← IN " : "→ OUT"
     c = inbound ? C_IN : C_OUT
-    remote = inbound ? src["ip"] : dst["ip"]
 }
 
 # ---- TCP ----
@@ -77,8 +94,7 @@ $6 == "Flags" {
     f = $7; gsub(/[\[\],]/, "", f)
     ports = src["port"] " -> " dst["port"]
     hport = inbound ? dst["port"] : src["port"]
-    rport = inbound ? src["port"] : dst["port"]
-    key = "T|" remote "|" rport "|" hport
+    key = flow("TCP", src, dst)
     add_port(hport)
     if (f == "S") {
         label = "SYN"; desc = "連線請求"
@@ -87,11 +103,12 @@ $6 == "Flags" {
         syn[hport]++
     } else if (f == "S.") {
         label = "SYN-ACK"; desc = "主機已回應"
-        delete pending[key]
-        synack[hport]++; synack_sent[key] = 1
+        reply = flow("TCP", dst, src)
+        delete pending[reply]
+        synack[hport]++; synack_sent[reply] = 1
     } else if (f ~ /R/) {
         label = "RST"; desc = "連線被重設"
-        if (!inbound) delete pending[key]
+        delete pending[flow("TCP", dst, src)]
         rst[hport]++
     } else if (f ~ /F/) {
         label = "FIN"; desc = "結束連線"
@@ -99,11 +116,10 @@ $6 == "Flags" {
         label = "PSH"; desc = "傳送資料"
     } else if (f == ".") {
         label = "ACK"; desc = "確認"
-        if (inbound && (key in synack_sent)) { desc = "三向交握完成"; delete synack_sent[key] }
+        if (key in synack_sent) { desc = "三向交握完成"; delete synack_sent[key] }
     } else {
         label = f; desc = "TCP"
     }
-    sweep(t)
     emit(t, dir, "TCP", ports, label, desc, c)
     next
 }
@@ -114,14 +130,13 @@ $6 == "UDP," || $6 ~ /^UDP/ || ($5 ~ /:$/ && dst["port"] != "" && $6 != "ICMP") 
     hport = inbound ? dst["port"] : src["port"]
     add_port(hport)
     if (inbound) {
-        pending["U|" remote "|" hport] = t
+        pending[flow("UDP", src, dst)] = t
         udp[hport]++
         label = "UDP-PROBE"; desc = "UDP 探測"
     } else {
-        delete pending["U|" remote "|" hport]
+        delete pending[flow("UDP", dst, src)]
         label = "UDP-REPLY"; desc = "UDP 回應"
     }
-    sweep(t)
     emit(t, dir, "UDP", ports, label, desc, c)
     next
 }
@@ -132,19 +147,22 @@ $6 == "ICMP" {
     ports = "-"
     if (msg ~ /^echo request/) {
         label = "ECHO-REQUEST"; desc = "ping 請求"; echo_req++
+        if (match(msg, /^echo request, id ([0-9]+), seq ([0-9]+)/, echo))
+            pending["ICMP", src["ip"], echo[1] ":" echo[2], dst["ip"], "-"] = t
     } else if (msg ~ /^echo reply/) {
         label = "ECHO-REPLY"; desc = "ping 回應"; echo_rep++
-    } else if (match(msg, /udp port [0-9]+ unreachable/)) {
-        p = substr(msg, RSTART + 9, RLENGTH - 9 - 12)
+        if (match(msg, /^echo reply, id ([0-9]+), seq ([0-9]+)/, echo))
+            delete pending["ICMP", dst["ip"], echo[1] ":" echo[2], src["ip"], "-"]
+    } else if (match(msg, /udp port ([0-9]+) unreachable/, unreachable)) {
+        p = unreachable[1]
         ports = "udp/" p
         label = "PORT-UNREACH"; desc = "traceroute 抵達終點（port unreachable）"
-        if (!inbound) { delete pending["U|" remote "|" p]; unreach[p]++; add_port(p) }
+        if (!inbound) { udp_unreachable(dst["ip"], src["ip"], p); unreach[p]++; add_port(p) }
     } else if (msg ~ /time exceeded/) {
         label = "TTL-EXCEEDED"; desc = "TTL 逾時"
     } else {
         label = "ICMP"; desc = msg
     }
-    sweep(t)
     emit(t, dir, "ICMP", ports, label, desc, c)
     next
 }
@@ -159,5 +177,7 @@ END {
         p = list[i]
         printf "%-6s %4d %8d %4d %4d %13d %8d\n", p, syn[p], synack[p], rst[p], udp[p], unreach[p], noresp[p]
     }
-    printf "ping：echo-request %d、echo-reply %d\n", echo_req, echo_rep
+    printf "ping：echo-request %d、echo-reply %d", echo_req, echo_rep
+    if (echo_miss) printf "、NO-RESPONSE %d", echo_miss
+    print ""
 }

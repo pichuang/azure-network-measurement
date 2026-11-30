@@ -1,17 +1,23 @@
 # scanlog.awk — 把 tcpdump 的連入探測精簡成每日 TSV（scanlog-capture 使用）
 #
-# 用法：SCANLOG_DIR=<輸出目錄> gawk -v host=<主機IPv4> [-v maxday=每日上限] -f scanlog.awk
+# 用法：LC_ALL=C SCANLOG_DIR=<輸出目錄> gawk -v host=<主機IPv4> [-v maxday=每日上限] -f scanlog.awk
 # 輸入：`tcpdump -l -nn -tt` 的輸出（過濾條件已在 tcpdump 端套用）
 # 輸出：<dir>/YYYY-MM-DD.log（本地日期），每行格式：
 #       YYYY-MM-DDTHH:MM:SS <TAB> 來源IP <TAB> TCP|UDP|ICMP <TAB> 目的埠或 echo
-# 單日檔案達到 maxday 時寫入一行 "# scanlog：已達單日上限…" 後略過當天其餘紀錄（防止掃描洪水塞爆磁碟）
+# 超過每日預算時寫入標記（若空間足夠），然後略過當天其餘紀錄。
 
 BEGIN {
     dir = ENVIRON["SCANLOG_DIR"]
+    if (dir == "") { print "錯誤：未設定 SCANLOG_DIR" > "/dev/stderr"; exit 1 }
     if (maxday == "") maxday = 52428800
+    if (marker == "") marker = "# scanlog: capped"
+    marker_size = length(marker) + 1
     n = split(existing, entries, "\n")
     for (i = 1; i <= n; i++) {
-        if (split(entries[i], entry, " ") == 2) sizes[entry[1]] = entry[2] + 0
+        if (split(entries[i], entry, " ") == 3) {
+            sizes[entry[1]] = entry[2] + 0
+            capped[entry[1]] = entry[3] + 0
+        }
     }
 }
 
@@ -46,11 +52,17 @@ ip_of($5) != host { next }
     }
     if (capped[day]) next
     line = sprintf("%s\t%s\t%s\t%s", strftime("%Y-%m-%dT%H:%M:%S", t), src, proto, dport)
-    if (sizes[day] + length(line) + 1 > maxday) {
-        printf "# scanlog：已達單日上限 %d bytes，今天之後的紀錄略過\n", maxday >> cur
-        fflush(cur); capped[day] = 1; next
+    bytes = length(line) + 1
+    if (sizes[day] + bytes + marker_size > maxday) {
+        if (sizes[day] + marker_size <= maxday) {
+            print marker >> cur
+            fflush(cur)
+            sizes[day] += marker_size
+        }
+        capped[day] = 1
+        next
     }
     print line >> cur
     fflush(cur)
-    sizes[day] += length(line) + 1
+    sizes[day] += bytes
 }
