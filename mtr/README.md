@@ -22,6 +22,7 @@
 On Ubuntu, install `mtr`. From the repository root, run `mtr-adhoc.sh` for an interactive measurement. Pass a target IP address or omit it to use the script's default. Press `q` to quit.
 
 ```bash
+sudo apt update
 sudo apt install -y mtr
 bash mtr/mtr-adhoc.sh 8.8.8.8
 ```

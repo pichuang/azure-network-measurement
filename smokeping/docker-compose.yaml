@@ -11,5 +11,5 @@ services:
       - ./config:/config
       - ./data:/data
     ports:
-      - 80:80
+      - "${HOST_PORT:-80}:80"
     restart: unless-stopped

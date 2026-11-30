@@ -27,9 +27,9 @@ Replace the example addresses with your own targets in the settings near the top
 | mtr | `DEFAULT_TARGET` in [`mtr/mtr-adhoc.sh`](mtr/mtr-adhoc.sh); `TARGET` and `TCP_PORT` in [`mtr/mtr-report.sh`](mtr/mtr-report.sh) |
 | deadman | Probe addresses in [`deadman/azure.conf`](deadman/azure.conf) |
 | asn | `TARGET` in [`asn/README.md`](asn/README.md#set-the-lookup-target) |
-| SmokePing | `host` entries in [`smokeping/config/Targets`](smokeping/config/Targets) |
+| [SmokePing](smokeping/README.md) | `host` entries in [`smokeping/config/Targets`](smokeping/config/Targets) |
 | tc | `DEV` and the ping target in [`tc/README.md`](tc/README.md) |
-| ifconfig.io | No probe target. Set `HOSTNAME` in [`ifconfig-io/.env`](ifconfig-io/.env) if needed. |
+| [ifconfig.io](ifconfig-io/README.md) | No probe target. Set `HOSTNAME` in [`ifconfig-io/.env`](ifconfig-io/.env) if needed. |
 
 ### Set source IP environment variables
 
@@ -40,3 +40,17 @@ source ./update-source-ip.sh --public-source-ip 203.0.113.1
 ```
 
 Use `--private-source-ip` and `--public-source-ip` to override either value. If you omit an option, the script keeps its existing nonempty variable or uses the example default. These variables don't change your network interfaces, routes, or probe targets. Running the script with `bash` instead of `source` only prints the values; it can't export them to your current shell.
+
+## Quick start
+
+On Ubuntu with Git installed, run an interactive `mtr` measurement to Google Public DNS. Replace `8.8.8.8` with your own target if needed.
+
+```bash
+git clone https://github.com/pichuang/azure-network-measurement.git
+cd azure-network-measurement
+sudo apt update
+sudo apt install -y mtr
+bash mtr/mtr-adhoc.sh 8.8.8.8
+```
+
+`mtr` shows packet loss and round-trip times at each hop. Press `q` to quit. See the [mtr guide](mtr/README.md) to save a report.

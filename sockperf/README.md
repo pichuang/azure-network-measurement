@@ -4,15 +4,31 @@
 
 `sockperf` is a network benchmarking utility over socket API that was designed for testing performance (latency and throughput) of high-performance systems (it is also good for testing performance of regular networking systems). It covers most of the socket API calls and options.
 
-## Installation
+## Install
+
+From the repository root on both Ubuntu hosts, build and install `sockperf`:
 
 ```bash
-bash install-sockperf-ubuntu.sh
+bash sockperf/install-sockperf-ubuntu.sh
 ```
 
-## Results
+## Run a measurement
+
+From the repository root on the server, start the listener on TCP port 11111:
 
 ```bash
+sudo bash sockperf/server/install-systemd-service.sh
+```
+
+On the client, set `PUBLIC_TARGET` and `PRIVATE_TARGET` at the top of the script to your server's addresses. Run the latency test from the repository root:
+
+```bash
+bash sockperf/client/sockperf-client-command.sh
+```
+
+## Example results
+
+```text
 ==============
 Public Routing
 ==============

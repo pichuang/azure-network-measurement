@@ -1,14 +1,30 @@
 # iperf3
 
-## Installation
+## Install
+
+On the Ubuntu server and client, install `iperf3`:
 
 ```bash
-apt -y install iperf3
+sudo apt install -y iperf3
 ```
 
-## Results
+## Run a measurement
+
+From the repository root on the server, start the listener on TCP port 5201:
 
 ```bash
+sudo bash iperf3/server/install-systemd-service.sh
+```
+
+On the client, set `PUBLIC_TARGET` and `PRIVATE_TARGET` at the top of the script to your server's addresses. From the repository root, run the bidirectional throughput test:
+
+```bash
+bash iperf3/client/iperf3-client-command.sh
+```
+
+## Example results
+
+```text
 ==============
 Public Routing
 ==============

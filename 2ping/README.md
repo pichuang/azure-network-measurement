@@ -2,24 +2,38 @@
 
 2ping is a bi-directional ping utility. It uses 2 ICMP Echo requests over UDP to measure the round trip time between two hosts. It is useful to measure the latency between two hosts.
 
-## Installation
+## Install
 
 ### Ubuntu 22.04 on Azure
 
 ```bash
-apt update
-apt install 2ping
+sudo apt update
+sudo apt install -y 2ping
 ```
 
-### MacOS
+### macOS
 
 ```bash
 brew install 2ping
 ```
 
-## Results
+## Run a measurement
+
+From the repository root on the Ubuntu server, start the 2ping listener:
 
 ```bash
+sudo bash 2ping/server/install-systemd-service.sh
+```
+
+On the client, set `PUBLIC_TARGET` and `PRIVATE_TARGET` at the top of the client script to your server's addresses. Run the script from the repository root:
+
+```bash
+bash 2ping/client/2ping-client-command.sh
+```
+
+## Example results
+
+```text
 ==============
 Public Routing
 ==============
