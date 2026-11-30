@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    set -euo pipefail
+fi
+
+_anm_common_source=${BASH_SOURCE[0]}
+if [[ $_anm_common_source != /* ]]; then
+    _anm_common_source=$PWD/$_anm_common_source
+fi
+
+log() { printf '%s\n' "$*" >&2; }
+warn() { log "警告：$*"; }
+die() { log "錯誤：$*"; exit 1; }
+
+require_root() {
+    (( EUID == 0 )) || die "安裝需要 root 權限，請用 sudo 執行。"
+}
+
+check_ubuntu() (
+    if [[ ${ANM_SKIP_OS_CHECK:-} == 1 ]]; then
+        warn "已略過 Ubuntu 版本檢查。"
+        return
+    fi
+
+    [[ -r /etc/os-release ]] || die "找不到 /etc/os-release，無法確認 Ubuntu 版本。"
+    unset ID VERSION_ID
+    # shellcheck source=/dev/null
+    source /etc/os-release
+    case "${ID:-}:${VERSION_ID:-}" in
+        ubuntu:22.04|ubuntu:24.04) ;;
+        *) die "僅支援 Ubuntu 22.04 或 24.04，目前為 ${ID:-未知} ${VERSION_ID:-未知}。" ;;
+    esac
+)
+
+packages_installed() {
+    local package status
+    for package in "$@"; do
+        status=$(dpkg-query -W -f='${Status}' -- "$package" 2>/dev/null) || return 1
+        [[ $status == *' ok installed' ]] || return 1
+    done
+}
+
+apt_install() {
+    if packages_installed "$@"; then
+        return
+    fi
+    if [[ ${anm_apt_updated:-0} == 0 ]]; then
+        apt-get -o APT::Update::Error-Mode=any update || die "無法更新 APT 套件索引。"
+        anm_apt_updated=1
+    fi
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -- "$@" || die "無法安裝套件：$*"
+}
+
+offline_install() (
+    local bundle=$1
+    [[ -d $bundle/debs ]] || die "找不到 debs/，請解開離線安裝包後再執行。"
+    cd -- "$bundle"
+    shopt -s nullglob
+    local debs=(./debs/*.deb)
+    if (( ${#debs[@]} > 0 )); then
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-download -- "${debs[@]}" ||
+            die "無法從 debs/ 安裝套件；請確認離線包符合目標 Ubuntu 版本和架構。"
+    fi
+)
+
+install_systemd_unit() {
+    local source_file=$1 unit=$2
+    install -m 0644 -- "$source_file" "/etc/systemd/system/$unit" || die "無法複製 $unit。"
+    systemctl daemon-reload || die "無法重新載入 systemd 設定。"
+    systemctl enable --now "$unit" || die "無法啟用 $unit。"
+}
+
+repo_root() {
+    (cd -- "$(dirname -- "$_anm_common_source")/.." && pwd -P)
+}
