@@ -2,6 +2,20 @@
 
 This repository contains a collection of tools and scripts to measure network performance in Azure.
 
+## 安裝方式總覽
+
+根目錄的 `install.sh` 目前支援 iperf3；執行 `./install.sh list` 可查看已接入的工具。Ubuntu 安裝支援 22.04 和 24.04。
+
+| 方式 | 指令與用途 |
+| --- | --- |
+| Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh iperf3`，安裝量測指令。 |
+| 加裝常駐服務 | 在伺服器執行 `sudo ./install.sh iperf3 --service`，安裝並啟動 systemd 服務。 |
+| 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- iperf3`，不必先複製 repo。 |
+| 離線安裝 | 有網路時執行 `./install.sh bundle iperf3 --ubuntu 24.04`；目標主機解開離線包後執行 `sudo ./install.sh iperf3 --offline`。 |
+| Docker | 映像會在 M3 發布，目前尚未可用。預期指令與其他安裝細節見 [iperf3 使用指南](iperf3/README.md#安裝方式)。 |
+
+舊的來源 IP 設定腳本已移除。用 iperf3 量測時，直接以 `TARGET` 指定伺服器位址。
+
 ## Common Network Detection Tools in Azure
 
 |                      |     ping     |  traceroute  |      mtr     |     fping    |      asn     |    2ping   |  sockperf  |   iperf3   | deadman |
@@ -22,7 +36,7 @@ Replace the example addresses with your own targets in the settings near the top
 | Tool | Where to set the target |
 | --- | --- |
 | 2ping | `PUBLIC_TARGET` and `PRIVATE_TARGET` in [`2ping/client/2ping-client-command.sh`](2ping/client/2ping-client-command.sh) |
-| iperf3 | `PUBLIC_TARGET` and `PRIVATE_TARGET` in [`iperf3/client/iperf3-client-command.sh`](iperf3/client/iperf3-client-command.sh) |
+| [iperf3](iperf3/README.md) | Set `TARGET` when running `iperf3/run.sh`. |
 | sockperf | `PUBLIC_TARGET` and `PRIVATE_TARGET` in [`sockperf/client/sockperf-client-command.sh`](sockperf/client/sockperf-client-command.sh) |
 | mtr | `DEFAULT_TARGET` in [`mtr/mtr-adhoc.sh`](mtr/mtr-adhoc.sh); `TARGET` and `TCP_PORT` in [`mtr/mtr-report.sh`](mtr/mtr-report.sh) |
 | deadman | Probe addresses in [`deadman/azure.conf`](deadman/azure.conf) |
