@@ -1,0 +1,14 @@
+[Unit]
+Description=scanlog: 清理舊紀錄（30 天、200 MB）
+
+[Service]
+Type=oneshot
+ExecStart=/opt/probe-target/scanlog/scanlog-prune
+EnvironmentFile=/etc/default/scanlog
+User=scanlog
+Group=scanlog
+UMask=0027
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/log/scanlog
+CapabilityBoundingSet=

@@ -1,0 +1,23 @@
+[Unit]
+Description=scanlog: 記錄連入本機的探測
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/opt/probe-target/scanlog/scanlog-capture
+EnvironmentFile=/etc/default/scanlog
+User=scanlog
+Group=scanlog
+UMask=0027
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/log/scanlog
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+Restart=always
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

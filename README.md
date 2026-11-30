@@ -11,6 +11,10 @@ This repository contains a collection of tools and scripts to measure network pe
 | Network Connectivity |  ✅ Reliable  |  ✅ Reliable  |  ✅ Reliable  |  ✅ Reliable  |  ✅ Reliable  | ✅ Reliable | ✅ Reliable | ✅ Reliable | ✅ Reliable |
 |    Network Routing   |      N/A     |  ✅ Reliable  |  ✅ Reliable  |      N/A     |  ✅ Reliable  |     N/A    |     N/A    |     N/A    | N/A |
 
+## Probe Target Host
+
+讓主機可以被外部 traceroute / mtr / ping 正常探測到終點的設定、驗證方式，以及觀察探測的工具（ipwatch / scanlog / scanreport）：見 [probe-target/README.md](probe-target/README.md)。
+
 ## Place
 
 ```bash

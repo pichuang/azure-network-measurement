@@ -1,0 +1,9 @@
+00:00:01.125  ← IN   UDP  40001 -> 123   UDP-PROBE     UDP 探測
+00:00:01.250  ← IN   UDP  40002 -> 123   UDP-PROBE     UDP 探測
+00:00:01.375  → OUT  UDP  123 -> 40002   UDP-REPLY     UDP 回應
+00:00:02.125  ⚠      UDP  -> 123         NO-RESPONSE   無回應（可能被 UFW 丟棄）
+
+── 依埠統計（主機 203.0.113.10）──
+PORT    SYN  SYN-ACK  RST  UDP  ICMP-UNREACH  NO-RESP
+123       0        0    0    2             0        1
+ping：echo-request 0、echo-reply 0

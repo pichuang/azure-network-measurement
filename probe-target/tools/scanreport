@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# scanreport — 彙整 scanlog 紀錄：誰在探測這台主機
+# 用法：scanreport [YYYY-MM-DD | Nd] [--asn | --no-asn] [--dir DIR]
+# 環境變數：SCANREPORT_CACHE（ASN 快取，預設 /var/cache/scanlog/asn.tsv）
+set -uo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+用法：scanreport [YYYY-MM-DD | Nd] [--asn | --no-asn] [--dir DIR]
+  不帶參數：今天
+  YYYY-MM-DD：指定日期
+  Nd：最近 1 至 366 天（含今天），例如 7d
+  --asn：送出來源 IP 查詢 ASN／組織
+  --no-asn：不查詢 ASN／組織（預設，完全不連外）
+  --dir：紀錄目錄（預設 /var/log/scanlog）
+EOF
+    exit 2
+}
+
+fail() { echo "錯誤：$*" >&2; exit 1; }
+denied() { fail "無法讀取 $1（權限不足；請以 sudo 執行 scanreport）"; }
+
+range=""; asn=0; dir=${SCANLOG_DIR:-/var/log/scanlog}
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --asn) asn=1 ;;
+        --no-asn) asn=0 ;;
+        --dir) [[ $# -ge 2 && -n $2 ]] || usage; dir=$2; shift ;;
+        -h|--help) usage ;;
+        *) [[ -z $range ]] || usage; range=$1 ;;
+    esac
+    shift
+done
+today=$(date +%F) || exit "$?"
+range=${range:-$today}
+lib=$(dirname "$(readlink -f -- "$0")")/lib
+dir=$(realpath -ms -- "$dir") || exit "$?"
+
+if [[ $range =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && [[ $(date -d "$range 12:00" +%F 2>/dev/null) == "$range" ]]; then
+    label=$range
+    dates=( "$range" )
+elif [[ $range =~ ^0*([0-9]{1,3})d$ ]] && (( (n = 10#${BASH_REMATCH[1]}) >= 1 && n <= 366 )); then
+    dates=()
+    for ((i = n - 1; i >= 0; i--)); do
+        day=$(date -d "$today 12:00 $i days ago" +%F) || exit "$?"
+        dates+=( "$day" )
+    done
+    label="最近 $n 天（${dates[0]} ~ $today）"
+else
+    usage
+fi
+
+no_files() {
+    echo "沒有 $label 的紀錄（目錄 $dir）"
+    exit 0
+}
+if [[ ! -d $dir ]]; then
+    ancestor=$dir
+    while [[ ! -e $ancestor && ! -L $ancestor ]]; do
+        ancestor=${ancestor%/*}; ancestor=${ancestor:-/}
+    done
+    [[ -d $ancestor ]] || fail "不是紀錄目錄：$ancestor"
+    [[ -x $ancestor ]] || denied "$ancestor"
+    no_files
+fi
+[[ -r $dir && -x $dir ]] || denied "$dir"
+
+files=()
+for day in "${dates[@]}"; do
+    f="$dir/$day.log"
+    [[ -e $f || -L $f ]] || continue
+    [[ ! -L $f && -f $f ]] || fail "紀錄不是一般檔案，或是符號連結：$f"
+    [[ -r $f ]] || denied "$f"
+    files+=( "$f" )
+done
+(( ${#files[@]} > 0 )) || no_files
+
+run_report() {
+    local rc
+    SCANREPORT_ASN_FILE="$asnfile" gawk -v label="$label" -v days="${#files[@]}" "$@" \
+        -f "$lib/report.awk" "${files[@]}" && return 0
+    rc=$?
+    echo "錯誤：無法讀取或解析紀錄；若權限不足，請以 sudo 執行 scanreport" >&2
+    return "$rc"
+}
+
+asnfile=""; lookup_failed=0
+if (( asn )); then
+    cache=$(realpath -ms -- "${SCANREPORT_CACHE:-/var/cache/scanlog/asn.tsv}") || exit "$?"
+    mkdir -p -- "$(dirname -- "$cache")" || exit 1
+    if [[ ! -e $cache && ! -L $cache ]]; then
+        ( umask 077; set -o noclobber; : > "$cache" ) || exit 1
+    fi
+    if [[ -L $cache || ! -f $cache || ! -O $cache ]]; then
+        echo "錯誤：ASN 快取必須是目前使用者擁有的一般檔案：$cache" >&2
+        exit 1
+    fi
+    chmod 0600 -- "$cache" || exit 1
+    asnfile=$cache
+    need=$(run_report -v candidates=1) || exit "$?"
+    if [[ -n $need ]]; then
+        command -v nc >/dev/null || fail "使用 --asn 需要 nc（netcat）"
+        if resp=$(printf 'begin\nverbose\n%s\nend\n' "$need" | nc -w 10 whois.cymru.com 43); then
+            gawk -F'|' 'NR > 1 && NF >= 7 {
+                for (i = 1; i <= NF; i++) gsub(/^[ \t]+|[ \t]+$/, "", $i)
+                gsub(/[[:cntrl:]]/, "", $7)
+                if ($1 ~ /^[0-9]+$/) printf "%s\tAS%s\t%s\n", $2, $1, $7
+            }' <<<"$resp" >> "$cache" || exit "$?"
+        else
+            lookup_failed=$?
+            echo "錯誤：ASN 查詢失敗（exit $lookup_failed）；未知結果以 ? 表示" >&2
+        fi
+    fi
+fi
+
+run_report || exit "$?"
+exit "$lookup_failed"

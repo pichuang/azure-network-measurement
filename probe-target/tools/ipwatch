@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# ipwatch — 即時查看特定 IP 與本機之間的封包往來，逐封包翻譯成中文說明
+# 用法：ipwatch <IPv4> [埠]
+# 環境變數：IPWATCH_IFACE、IPWATCH_HOST、IPWATCH_GAP（分隔線閒置秒數，預設 2）
+set -uo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+用法：ipwatch <IPv4> [埠]
+  即時顯示該 IP 與本機之間的 TCP（SYN / SYN-ACK / ACK / RST / FIN）、UDP、ICMP 封包，
+  探測 1 秒內本機沒有回應時標示 NO-RESPONSE；封包停止 2 秒會印分隔線區分測試組；
+  按 Ctrl+C 結束並顯示依埠統計。
+範例：ipwatch 198.51.100.7
+      ipwatch 198.51.100.7 443
+EOF
+    exit 2
+}
+
+valid_ipv4() {
+    local ip=$1 o
+    [[ $ip =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
+    for o in "${BASH_REMATCH[@]:1}"; do (( 10#$o <= 255 )) || return 1; done
+}
+
+[[ $# -ge 1 && $# -le 2 ]] || usage
+ip=$1; port=${2:-}
+valid_ipv4 "$ip" || { echo "錯誤：'$ip' 不是有效的 IPv4 位址" >&2; usage; }
+if [[ -n $port ]]; then
+    [[ $port =~ ^[0-9]{1,5}$ ]] && (( 10#$port >= 1 && 10#$port <= 65535 )) || { echo "錯誤：埠號需為 1-65535" >&2; usage; }
+    port=$((10#$port))
+fi
+[[ $EUID -eq 0 ]] || { echo "錯誤：需要 root 權限（tcpdump 擷取封包）" >&2; exit 1; }
+command -v tcpdump >/dev/null || { echo "錯誤：找不到 tcpdump" >&2; exit 1; }
+
+iface=${IPWATCH_IFACE:?錯誤：請設定 IPWATCH_IFACE}
+host=${IPWATCH_HOST:?錯誤：請設定 IPWATCH_HOST}
+valid_ipv4 "$host" || { echo "錯誤：IPWATCH_HOST 必須是本機 IPv4 位址" >&2; exit 2; }
+dir=$(dirname "$(readlink -f -- "$0")")
+filter="ip and host $ip and host $host"
+[[ -n $port ]] && filter="$filter and (port $port or icmp)"
+color=0; [[ -t 1 ]] && color=1
+
+errf=$(mktemp) || { echo "錯誤：無法建立 tcpdump 暫存檔" >&2; exit 1; }
+trap 'rm -f -- "$errf"' EXIT
+echo "監看 $ip${port:+ 埠 $port}（介面 $iface）。Ctrl+C 結束並顯示統計。"
+{
+    trap '' PIPE
+    trap 'exit 0' INT
+    trap 'exit 143' TERM
+    tpid=
+    trap 'if [[ -n $tpid ]]; then kill -TERM "$tpid" 2>/dev/null; wait "$tpid"; fi' EXIT
+    tcpdump -p -l -nn -tt -i "$iface" "$filter" 2>"$errf" &
+    tpid=$!
+    while kill -0 "$tpid" 2>/dev/null; do
+        sleep 0.5 || exit "$?"
+        tick=$(date +%s.%N) || exit "$?"
+        printf 'TICK %s\n' "$tick" || exit "$?"
+    done
+    wait "$tpid"; rc=$?
+    tpid=
+    if (( rc != 0 )); then
+        echo "錯誤：tcpdump 已結束（exit $rc）：" >&2
+        cat -- "$errf" >&2
+        exit "$rc"
+    fi
+} | ( trap '' INT; exec gawk -v host="$host" -v color="$color" -v gap="${IPWATCH_GAP:-2}" -f "$dir/lib/annotate.awk" )
+st=("${PIPESTATUS[@]}")
+if (( st[1] != 0 )); then
+    echo "錯誤：封包解析失敗（gawk exit ${st[1]}）" >&2
+    exit "${st[1]}"
+fi
+exit "${st[0]}"

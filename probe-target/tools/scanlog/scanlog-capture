@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# scanlog-capture — 持續記錄連入本機的探測（由 scanlog.service 執行）
+set -euo pipefail
+export LC_ALL=C
+umask 027
+iface=${SCANLOG_IFACE:?錯誤：請設定 SCANLOG_IFACE}
+host=${SCANLOG_HOST:?錯誤：請設定 SCANLOG_HOST}
+out=${SCANLOG_DIR:-/var/log/scanlog}
+lib=$(dirname "$(readlink -f -- "$0")")/../lib
+maxday=${SCANLOG_MAXDAY:-52428800}
+marker='# scanlog: capped'
+
+fail() { echo "錯誤：$*" >&2; exit 1; }
+
+[[ $host =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] ||
+    fail "SCANLOG_HOST 必須是本機 IPv4 位址"
+for octet in "${BASH_REMATCH[@]:1}"; do
+    (( 10#$octet <= 255 )) || fail "SCANLOG_HOST 必須是本機 IPv4 位址"
+done
+[[ $maxday =~ ^[0-9]{1,15}$ ]] && (( 10#$maxday > 0 )) ||
+    fail "SCANLOG_MAXDAY 必須為正整數（最多 15 位數）"
+
+out_abs=$(realpath -ms -- "$out")
+out_resolved=$(realpath -m -- "$out")
+[[ $out_abs == "$out_resolved" ]] || fail "拒絕使用包含符號連結的紀錄目錄：$out"
+out=$out_abs
+[[ -d $out && -O $out && -r $out && -w $out && -x $out ]] ||
+    fail "紀錄目錄必須由擷取帳號擁有，且可讀寫：$out"
+mode=$(stat -c %a -- "$out") || fail "無法取得紀錄目錄權限：$out"
+(( (8#$mode & 0022) == 0 )) || fail "其他使用者不可寫入紀錄目錄：$out"
+exec {lock}<"$out"
+flock -n "$lock" || fail "無法鎖定紀錄目錄，請確認是否已有擷取程序：$out"
+
+shopt -s nullglob
+existing=""
+for f in "$out"/????-??-??.log; do
+    day=${f##*/}; day=${day%.log}
+    [[ $day =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || continue
+    [[ ! -L $f && -f $f ]] || fail "拒絕寫入非一般檔案或符號連結：$f"
+    size=$(stat -c %s -- "$f") || fail "無法取得紀錄檔大小：$f"
+    [[ $size =~ ^[0-9]+$ ]] || fail "紀錄檔大小無效：$f"
+    last=$(tail -c 128 -- "$f") || fail "無法讀取紀錄檔末尾：$f"
+    last=${last##*$'\n'}
+    capped=0
+    if [[ $last == "$marker" || $last == '# scanlog：已達單日上限 '* ]]; then
+        capped=1
+    fi
+    existing+="$day $size $capped"$'\n'
+done
+export SCANLOG_DIR="$out"
+
+filter="dst host $host and ((tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn) or udp or (icmp and icmp[icmptype] == icmp-echo))"
+filter="$filter and not (src net 169.254.0.0/16 and tcp port 179) and not (udp and (src port 53 or src port 123))"
+
+exec {capture_fd}< <(exec tcpdump -p -l -nn -tt -i "$iface" "$filter")
+capture_pid=$!
+parser_pid=
+cleanup() {
+    if [[ -n $parser_pid ]]; then
+        kill -TERM "$parser_pid" 2>/dev/null || :
+        wait "$parser_pid" 2>/dev/null || :
+    fi
+    kill -TERM "$capture_pid" 2>/dev/null || :
+    wait "$capture_pid" 2>/dev/null || :
+}
+trap cleanup EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+
+# 由這個 shell 等候兩端；解析失敗時，即使沒有新封包也能結束 tcpdump。
+gawk -v host="$host" -v maxday="$maxday" -v marker="$marker" -v existing="$existing" \
+    -f "$lib/scanlog.awk" <&"$capture_fd" &
+parser_pid=$!
+exec {capture_fd}<&-
+if wait "$parser_pid"; then
+    parser_pid=
+else
+    rc=$?
+    parser_pid=
+    echo "錯誤：紀錄解析失敗（gawk exit $rc）" >&2
+    exit "$rc"
+fi
+rc=0
+wait "$capture_pid" || rc=$?
+trap - EXIT
+if (( rc != 0 )); then
+    echo "錯誤：tcpdump 已結束（exit $rc）" >&2
+fi
+exit "$rc"

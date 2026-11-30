@@ -1,0 +1,6 @@
+00:00:01.125  ← IN   ICMP -              ECHO-REQUEST  ping 請求
+00:00:01.250  → OUT  ICMP -              ECHO-REPLY    ping 回應
+
+── 依埠統計（主機 203.0.113.10）──
+PORT    SYN  SYN-ACK  RST  UDP  ICMP-UNREACH  NO-RESP
+ping：echo-request 1、echo-reply 1

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+[[ $EUID -eq 0 ]] || { echo "錯誤：請用 sudo 執行安裝程式" >&2; exit 1; }
+src=$(dirname "$(readlink -f -- "$0")")
+dest=/opt/probe-target
+logs=/var/log/scanlog
+config=/etc/default/scanlog
+
+for path in "$dest" "$dest/lib" "$dest/scanlog" "$logs" "$config"; do
+    [[ ! -L $path ]] || { echo "錯誤：拒絕安裝至符號連結：$path" >&2; exit 1; }
+done
+for path in "$dest" "$dest/lib" "$dest/scanlog"; do
+    if [[ -e $path ]]; then
+        mode=$(stat -c %a -- "$path")
+        if [[ ! -d $path || ! -O $path ]] || (( (8#$mode & 0022) != 0 )); then
+            echo "錯誤：安裝目錄必須由 root 擁有，且其他使用者不可寫入：$path" >&2
+            exit 1
+        fi
+    fi
+done
+
+getent group scanlog >/dev/null || groupadd --system scanlog
+getent passwd scanlog >/dev/null ||
+    useradd --system --gid scanlog --no-create-home --shell /usr/sbin/nologin scanlog
+if [[ $(id -u scanlog) == 0 || $(id -gn scanlog) != scanlog ]]; then
+    echo "錯誤：既有 scanlog 帳號不符合專用服務帳號設定" >&2
+    exit 1
+fi
+
+install -d -o root -g root -m 0755 -- "$dest" "$dest/lib" "$dest/scanlog"
+install -d -o scanlog -g scanlog -m 0750 -- "$logs"
+for name in scanlog-capture scanlog-prune; do
+    install -T -o root -g root -m 0755 -- "$src/$name" "$dest/scanlog/$name"
+done
+install -T -o root -g root -m 0644 -- "$src/../lib/scanlog.awk" "$dest/lib/scanlog.awk"
+for name in scanlog.service scanlog-prune.service scanlog-prune.timer; do
+    install -T -o root -g root -m 0644 -- "$src/$name" "/etc/systemd/system/$name"
+done
+if [[ ! -e $config ]]; then
+    install -T -o root -g root -m 0644 -- "$src/scanlog.default" "$config"
+fi

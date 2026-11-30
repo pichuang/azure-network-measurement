@@ -1,0 +1,13 @@
+00:00:01.125  ← IN   TCP  40001 -> 443   SYN           連線請求
+00:00:02.125  ⚠      TCP  -> 443         NO-RESPONSE   無回應（可能被 UFW 丟棄）
+00:00:02.125  → OUT  TCP  443 -> 40001   SYN-ACK       主機已回應
+00:00:03.125  ← IN   ICMP -              ECHO-REQUEST  ping 請求
+00:00:03.250  ← IN   ICMP -              ECHO-REQUEST  ping 請求
+00:00:03.375  → OUT  ICMP -              ECHO-REPLY    ping 回應
+00:00:04.125  ⚠      ICMP -              NO-RESPONSE   無回應（可能被 UFW 丟棄）
+00:00:04.250  → OUT  ICMP -              ECHO-REPLY    ping 回應
+
+── 依埠統計（主機 203.0.113.10）──
+PORT    SYN  SYN-ACK  RST  UDP  ICMP-UNREACH  NO-RESP
+443       1        1    0    0             0        1
+ping：echo-request 2、echo-reply 2、NO-RESPONSE 1

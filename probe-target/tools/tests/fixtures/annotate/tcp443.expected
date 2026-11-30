@@ -1,0 +1,8 @@
+00:00:01.125  ← IN   TCP  40001 -> 443   SYN           連線請求
+00:00:01.250  → OUT  TCP  443 -> 40001   SYN-ACK       主機已回應
+00:00:01.375  ← IN   TCP  40001 -> 443   ACK           三向交握完成
+
+── 依埠統計（主機 203.0.113.10）──
+PORT    SYN  SYN-ACK  RST  UDP  ICMP-UNREACH  NO-RESP
+443       1        1    0    0             0        0
+ping：echo-request 0、echo-reply 0

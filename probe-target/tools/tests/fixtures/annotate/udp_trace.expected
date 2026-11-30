@@ -1,0 +1,8 @@
+00:00:02.125  ← IN   UDP  40003 -> 33434 UDP-PROBE     UDP 探測
+00:00:02.250  → OUT  ICMP udp/33434      PORT-UNREACH  traceroute 抵達終點（port unreachable）
+--------------------------------------------------------------------------------
+
+── 依埠統計（主機 203.0.113.10）──
+PORT    SYN  SYN-ACK  RST  UDP  ICMP-UNREACH  NO-RESP
+33434     0        0    0    1             1        0
+ping：echo-request 0、echo-reply 0
