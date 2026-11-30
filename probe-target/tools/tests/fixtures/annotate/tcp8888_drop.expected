@@ -1,5 +1,5 @@
-00:12:03.147  ← IN   TCP  38905 -> 8888  SYN           連線請求
-00:12:04.147  ⚠      TCP  -> 8888        NO-RESPONSE   無回應（可能被 UFW 丟棄）
+00:00:01.125  ← IN   TCP  40002 -> 8888  SYN           連線請求
+00:00:02.125  ⚠      TCP  -> 8888        NO-RESPONSE   無回應（可能被 UFW 丟棄）
 
 ── 依埠統計（主機 203.0.113.10）──
 PORT    SYN  SYN-ACK  RST  UDP  ICMP-UNREACH  NO-RESP

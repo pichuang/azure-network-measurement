@@ -1,2 +1,2 @@
-1796055125.149832 IP 198.51.100.7 > 203.0.113.10: ICMP echo request, id 1, seq 0, length 64
-1796055125.149856 IP 203.0.113.10 > 198.51.100.7: ICMP echo reply, id 1, seq 0, length 64
+946684801.125 IP 198.51.100.7 > 203.0.113.10: ICMP echo request, id 10, seq 1, length 64
+946684801.250 IP 203.0.113.10 > 198.51.100.7: ICMP echo reply, id 10, seq 1, length 64

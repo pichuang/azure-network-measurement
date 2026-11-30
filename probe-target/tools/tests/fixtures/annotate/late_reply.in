@@ -1,0 +1,6 @@
+946684801.125 IP 198.51.100.7.40001 > 203.0.113.10.443: Flags [S], seq 100, win 1024, length 0
+946684802.125 IP 203.0.113.10.443 > 198.51.100.7.40001: Flags [S.], seq 200, ack 101, win 1024, length 0
+946684803.125 IP 198.51.100.7 > 203.0.113.10: ICMP echo request, id 10, seq 1, length 64
+946684803.250 IP 198.51.100.7 > 203.0.113.10: ICMP echo request, id 10, seq 2, length 64
+946684803.375 IP 203.0.113.10 > 198.51.100.7: ICMP echo reply, id 10, seq 2, length 64
+946684804.250 IP 203.0.113.10 > 198.51.100.7: ICMP echo reply, id 10, seq 1, length 64

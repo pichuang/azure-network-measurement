@@ -1,5 +1,5 @@
-00:12:05.148  ← IN   UDP  51111 -> 33434 UDP-PROBE     UDP 探測
-00:12:05.149  → OUT  ICMP udp/33434      PORT-UNREACH  traceroute 抵達終點（port unreachable）
+00:00:02.125  ← IN   UDP  40003 -> 33434 UDP-PROBE     UDP 探測
+00:00:02.250  → OUT  ICMP udp/33434      PORT-UNREACH  traceroute 抵達終點（port unreachable）
 --------------------------------------------------------------------------------
 
 ── 依埠統計（主機 203.0.113.10）──
