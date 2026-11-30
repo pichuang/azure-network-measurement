@@ -1,0 +1,3 @@
+SCANLOG_IFACE=
+SCANLOG_HOST=
+SCANLOG_DIR=/var/log/scanlog

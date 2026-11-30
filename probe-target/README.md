@@ -2,16 +2,12 @@
 
 一台**專門讓外部探測路由**的主機（traceroute、mtr、ping、TCP/UDP 探測），要讓探測正常抵達終點，需要哪些設定、怎麼驗證，以及怎麼觀察「誰在探測」。
 
-範例中的主機 IP 用 `203.0.113.10`（文件專用位址），請用本 repo 的慣例替換：
-
-```bash
-find . -type f -print0 | xargs -0 sed -i 's/203.0.113.10/<你的主機IP>/g'
-```
+範例中的 `203.0.113.10` 是文件專用位址。請在驗證指令中代入你的目標位址，不必修改程式。
 
 ## 1. 防火牆要分兩層看
 
 ```
-外部探測 ──▶ 雲端防火牆（Vultr Firewall Group／Azure NSG） ──▶ 主機防火牆（UFW） ──▶ 核心回應
+外部探測 ──▶ 雲端防火牆 ──▶ 主機防火牆（UFW） ──▶ 核心回應
 ```
 
 - **雲端防火牆先擋**：沒放行的封包根本到不了主機，主機上任何工具都看不到。
@@ -46,7 +42,7 @@ ufw reject proto udp to any port 53 comment 'traceroute -U default port'
 
 ## 3. 從外部驗證
 
-在主機上開觀察視窗：`sudo ./ipwatch <測試機公網IP>`，然後到外部測試機執行：
+在主機上依下方「ipwatch」設定環境變數後開啟觀察視窗，然後到外部測試機執行：
 
 | # | 測試 | 指令 | 外部預期結果 | ipwatch 應該看到 |
 |---|---|---|---|---|
@@ -73,7 +69,7 @@ Windows：ping 和 `tracert` 只能驗證 ICMP；TCP 可以用 `Test-NetConnecti
 ### ipwatch：即時查看單一 IP 的封包往來
 
 ```bash
-sudo tools/ipwatch <IPv4> [埠]
+sudo IPWATCH_IFACE="$IFACE" IPWATCH_HOST="$LOCAL_IP" tools/ipwatch "$SOURCE_IP"
 ```
 
 在防火牆**之前**監聽雙向流量，逐封包翻譯成中文說明。探測 1 秒內沒有回應時標示 `NO-RESPONSE`；封包停止 2 秒會印一行 `-----`，區分不同組的測試；按 Ctrl+C 結束時，印出依埠統計。
@@ -93,28 +89,30 @@ sudo tools/ipwatch <IPv4> [埠]
 ```
 
 環境變數：
-- `IPWATCH_IFACE`：要監聽的介面，預設 `enp1s0`
-- `IPWATCH_HOST`：本機 IP，預設 `203.0.113.10`
+- `IPWATCH_IFACE`：要監聽的介面
+- `IPWATCH_HOST`：本機在該介面上的 IPv4 位址
 - `IPWATCH_GAP`：分隔線的閒置秒數，預設 `2`
 
 tcpdump 無法啟動時（例如介面名稱錯誤）會直接報錯並以 exit 1 結束，不會一直卡著沒有輸出，被誤以為「沒有封包」。
 
 ### scanlog：常駐記錄所有連入探測
 
-UFW 的 LOG 規則每分鐘最多記 3 筆，會被截斷，而且只記被擋的封包；雲端業者的 BGP 雜訊（例如 Vultr 的 `169.254.169.x` 打 TCP 179）還可能占掉 95% 的額度。scanlog 改用 tcpdump 記錄所有通過雲端防火牆的連入嘗試，不抽樣。
+scanlog 用 tcpdump 記錄符合篩選條件且抵達主機的連入探測。
 
 ```bash
-sudo ln -s "$PWD/tools" /root/tools      # unit 檔案指向 /root/tools，或者自行修改 ExecStart
-sudo systemctl link /root/tools/scanlog/scanlog.service /root/tools/scanlog/scanlog-prune.service /root/tools/scanlog/scanlog-prune.timer
+sudo bash tools/scanlog/install
+sudoedit /etc/default/scanlog
+sudo systemctl daemon-reload
 sudo systemctl enable --now scanlog.service scanlog-prune.timer
 ```
+
+啟動前在 `/etc/default/scanlog` 填入 `SCANLOG_IFACE` 和 `SCANLOG_HOST`。
 
 - 記錄範圍：TCP SYN（不含 ACK）、UDP、ICMP echo；排除 BGP 雜訊和 DNS／NTP 的回應封包
 - 檔案：`/var/log/scanlog/YYYY-MM-DD.log`，TSV 格式，欄位依序是本地時間、來源 IP、協定、埠或 `echo`
 - 清理：每天執行，保留 30 天，總量上限 200 MB，今天的檔案一律保留
 - 單日上限：每天的檔案最多 50 MB（`SCANLOG_MAXDAY`）。達到上限時寫一行標記，當天其餘的紀錄就略過，避免掃描洪水塞爆磁碟
 - tcpdump 的訊息（介面錯誤、kernel drop 統計）會寫進 `journalctl -u scanlog`
-- 實際資料量：約每分鐘 7 筆，一天不到 1 MB
 
 ### scanreport：誰在探測這台主機
 
@@ -125,7 +123,7 @@ tools/scanreport 7d           # 最近 7 天
 tools/scanreport --no-asn     # 不查 ASN，完全不連外
 ```
 
-報表內容：前 15 名來源（附 ASN 和組織，透過 Team Cymru whois 批次查詢並快取）、前 15 名目的埠、每小時分布。
+報表內容：前 15 名來源、前 15 名目的埠和每小時分布。預設不連外；只有指定 `--asn` 才會把前 15 名中未快取的來源 IP 送出查詢 ASN 和組織。
 
 ### 測試
 

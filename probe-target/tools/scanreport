@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
 # scanreport — 彙整 scanlog 紀錄：誰在探測這台主機
-# 用法：scanreport [YYYY-MM-DD | Nd] [--no-asn] [--dir DIR]
+# 用法：scanreport [YYYY-MM-DD | Nd] [--asn | --no-asn] [--dir DIR]
 # 環境變數：SCANREPORT_CACHE（ASN 快取，預設 /var/cache/scanlog/asn.tsv）
-set -u
+set -uo pipefail
 
 usage() {
     cat >&2 <<'EOF'
-用法：scanreport [YYYY-MM-DD | Nd] [--no-asn] [--dir DIR]
+用法：scanreport [YYYY-MM-DD | Nd] [--asn | --no-asn] [--dir DIR]
   不帶參數：今天
   YYYY-MM-DD：指定日期
   Nd：最近 N 天（含今天），例如 7d
-  --no-asn：不查詢 ASN／組織（完全不連外）
+  --asn：送出來源 IP 查詢 ASN／組織
+  --no-asn：不查詢 ASN／組織（預設，完全不連外）
   --dir：紀錄目錄（預設 /var/log/scanlog）
 EOF
     exit 2
 }
 
-range=""; asn=1; dir=/var/log/scanlog
+range=""; asn=0; dir=/var/log/scanlog
 while [[ $# -gt 0 ]]; do
     case $1 in
+        --asn) asn=1 ;;
         --no-asn) asn=0 ;;
         --dir) [[ $# -ge 2 ]] || usage; dir=$2; shift ;;
         -h|--help) usage ;;
@@ -51,13 +53,20 @@ fi
 
 asnfile=""; note=""
 if [[ $asn == 1 ]]; then
-    mkdir -p "$(dirname "$cache")"; touch "$cache"
-    # 只查前 15 名來源中尚未快取的 IP（Team Cymru 批次 whois）
-    mapfile -t need < <(cut -f2 "${files[@]}" | sort | uniq -c | sort -k1,1nr -k2,2 | head -15 | awk '{print $2}' |
+    mkdir -p -- "$(dirname -- "$cache")" || exit 1
+    if [[ ! -e $cache && ! -L $cache ]]; then
+        ( umask 077; set -o noclobber; : > "$cache" ) || exit 1
+    fi
+    if [[ -L $cache || ! -f $cache || ! -O $cache ]]; then
+        echo "錯誤：ASN 快取必須是目前使用者擁有的一般檔案：$cache" >&2
+        exit 1
+    fi
+    chmod 0600 -- "$cache" || exit 1
+    mapfile -t need < <(cut -f2 "${files[@]}" | sort | uniq -c | sort -k1,1nr -k2,2 | gawk 'NR <= 15 {print $2}' |
         while read -r ip; do grep -q "^$ip"$'\t' "$cache" || echo "$ip"; done)
     if [[ ${#need[@]} -gt 0 ]]; then
         resp=$( { echo begin; echo verbose; printf '%s\n' "${need[@]}"; echo end; } | nc -w 10 whois.cymru.com 43 2>/dev/null)
-        awk -F'|' 'NR > 1 && NF >= 7 {
+        gawk -F'|' 'NR > 1 && NF >= 7 {
                 for (i = 1; i <= NF; i++) gsub(/^[ \t]+|[ \t]+$/, "", $i)
                 if ($1 ~ /^[0-9]+$/) printf "%s\tAS%s\t%s\n", $2, $1, $7
             }' <<<"$resp" >> "$cache"
@@ -66,6 +75,6 @@ if [[ $asn == 1 ]]; then
     asnfile=$cache
 fi
 
-awk -v label="$label" -v days="${#files[@]}" -v asnfile="$asnfile" -f "$lib/report.awk" "${files[@]}"
+gawk -v label="$label" -v days="${#files[@]}" -v asnfile="$asnfile" -f "$lib/report.awk" "${files[@]}" || exit "$?"
 [[ -n $note ]] && echo "$note"
 exit 0

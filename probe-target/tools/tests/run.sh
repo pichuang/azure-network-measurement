@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# /root/tools 測試：bash tests/run.sh
+# 從 probe-target 執行：bash tools/tests/run.sh
 set -u
 cd "$(dirname "$0")/.."
 export TZ=Asia/Taipei LC_ALL=C.UTF-8
@@ -11,7 +11,7 @@ test_annotate() {
   local f name out
   for f in tests/fixtures/annotate/*.in; do
     name=$(basename "$f" .in)
-    out=$(awk -v host=203.0.113.10 -v color=0 -f lib/annotate.awk "$f" 2>&1)
+    out=$(gawk -v host=203.0.113.10 -v color=0 -f lib/annotate.awk "$f" 2>&1)
     if [[ "$out" == "$(cat "tests/fixtures/annotate/$name.expected")" ]]; then ok "annotate/$name"
     else bad "annotate/$name"; diff <(echo "$out") "tests/fixtures/annotate/$name.expected" | head -10; fi
   done
@@ -20,7 +20,7 @@ test_annotate() {
 test_gap() {
   # gap 調大時，同一份樣本不應出現分隔線
   local out
-  out=$(awk -v host=203.0.113.10 -v color=0 -v gap=10 -f lib/annotate.awk tests/fixtures/annotate/separator.in)
+  out=$(gawk -v host=203.0.113.10 -v color=0 -v gap=10 -f lib/annotate.awk tests/fixtures/annotate/separator.in)
   [[ "$out" != *--------* ]] && ok "annotate/gap-override" || bad "annotate/gap-override"
 }
 
@@ -29,7 +29,7 @@ test_args() {
   local tmp marker a rc err
   tmp=$(mktemp -d); marker="$tmp/tcpdump-called"
   printf '#!/bin/sh\ntouch "%s"\n' "$marker" > "$tmp/tcpdump"; chmod +x "$tmp/tcpdump"
-  for a in "" "999.1.1.1" "2001:db8::1" "1.2.3.4 70000" "1.2.3.4 abc" "1.2.3"; do
+  for a in "" "999.0.2.1" "2001:db8::1" "192.0.2.1 70000" "192.0.2.1 abc" "192.0.2"; do
     err=$(PATH="$tmp:$PATH" ./ipwatch $a 2>&1 >/dev/null); rc=$?
     if [[ $rc == 2 && "$err" == *用法* && ! -e "$marker" ]]; then ok "args/'$a'"
     else bad "args/'$a' (rc=$rc, tcpdump_called=$([[ -e $marker ]] && echo yes || echo no))"; fi
@@ -43,7 +43,7 @@ test_scanlog() {
   for f in tests/fixtures/scanlog/*.in; do
     name=$(basename "$f" .in); tmp=$(mktemp -d)
     local maxday=52428800; [[ $name == cap ]] && maxday=100
-    awk -v host=203.0.113.10 -v dir="$tmp" -v maxday=$maxday -f lib/scanlog.awk "$f" 2>"$tmp/.err"
+    LC_ALL=C SCANLOG_DIR="$tmp" gawk -v host=203.0.113.10 -v maxday=$maxday -f lib/scanlog.awk "$f" 2>"$tmp/.err"
     if diff -r --exclude=.err "$tmp" "tests/fixtures/scanlog/$name.expected.d" >/dev/null 2>&1 && [[ ! -s $tmp/.err ]]; then ok "scanlog/$name"
     else bad "scanlog/$name"; diff -r --exclude=.err "$tmp" "tests/fixtures/scanlog/$name.expected.d" | head -6; cat "$tmp/.err" | head -3; fi
     rm -rf "$tmp"
@@ -86,16 +86,16 @@ test_missing_day() {
   [[ $rc == 2 && "$out" == *用法* ]] && ok "report/bad-arg" || bad "report/bad-arg (rc=$rc)"
 }
 test_no_asn() {
-  # --no-asn 不得連外；不加時會用 nc 查 ASN 並寫入快取，第二次直接用快取
+  # 只有 --asn 才可連外並寫入快取
   local tmp out
   tmp=$(mktemp -d)
   printf '#!/bin/sh\ntouch "%s/nc-called"\ncat >/dev/null\nprintf "AS      | IP               | BGP Prefix          | CC | Registry | Allocated  | AS Name\\n64500   | 203.0.113.9      | 203.0.113.0/24      | TW | apnic    | 2001-01-01 | EXAMPLE-NET Example Org, TW\\n"\n' "$tmp" > "$tmp/nc"; chmod +x "$tmp/nc"
   PATH="$tmp:$PATH" ./scanreport 2026-12-01 --no-asn --dir tests/fixtures/report/logs >/dev/null 2>&1
   [[ ! -e $tmp/nc-called ]] && ok "report/no-asn-offline" || bad "report/no-asn-offline"
-  out=$(PATH="$tmp:$PATH" SCANREPORT_CACHE="$tmp/asn.tsv" ./scanreport 2026-12-01 --dir tests/fixtures/report/logs 2>&1)
+  out=$(PATH="$tmp:$PATH" SCANREPORT_CACHE="$tmp/asn.tsv" ./scanreport 2026-12-01 --asn --dir tests/fixtures/report/logs 2>&1)
   [[ -e $tmp/nc-called && "$out" == *"AS64500"*"EXAMPLE-NET"* ]] && ok "report/asn-lookup" || bad "report/asn-lookup"
   rm -f "$tmp/nc-called"
-  out=$(PATH="$tmp:$PATH" SCANREPORT_CACHE="$tmp/asn.tsv" ./scanreport 2026-12-01 --dir tests/fixtures/report/logs 2>&1)
+  out=$(PATH="$tmp:$PATH" SCANREPORT_CACHE="$tmp/asn.tsv" ./scanreport 2026-12-01 --asn --dir tests/fixtures/report/logs 2>&1)
   # 快取有 203.0.113.9，但其餘兩個 IP 仍未快取會再查；確認快取那筆有寫入
   grep -q $'^203.0.113.9\t' "$tmp/asn.tsv" && ok "report/asn-cache" || bad "report/asn-cache"
   rm -rf "$tmp"
@@ -114,14 +114,16 @@ test_range() {
 test_ipwatch_badiface() {
   # tcpdump 起不來（介面不存在）時必須在數秒內以非 0 結束並顯示錯誤，不能靜默卡住
   local err rc
-  err=$(IPWATCH_IFACE=nosuch-if0 timeout 10 ./ipwatch 198.51.100.7 2>&1 >/dev/null); rc=$?
+  err=$(IPWATCH_IFACE=nosuch-if0 IPWATCH_HOST=203.0.113.10 timeout 10 ./ipwatch 198.51.100.7 2>&1 >/dev/null); rc=$?
   [[ $rc == 1 && "$err" == *tcpdump* && "$err" == *nosuch-if0* ]] && ok "ipwatch/bad-iface" || bad "ipwatch/bad-iface (rc=$rc)"
 }
 test_capture_stderr() {
   # scanlog-capture 不得丟棄 tcpdump 的錯誤輸出（交給 journal）
-  local err
-  err=$(SCANLOG_IFACE=nosuch-if0 SCANLOG_DIR=$(mktemp -d) timeout 10 ./scanlog/scanlog-capture 2>&1 >/dev/null)
+  local err tmp
+  tmp=$(mktemp -d)
+  err=$(SCANLOG_IFACE=nosuch-if0 SCANLOG_HOST=203.0.113.10 SCANLOG_DIR="$tmp" timeout 10 ./scanlog/scanlog-capture 2>&1 >/dev/null)
   [[ "$err" == *nosuch-if0* ]] && ok "scanlog/capture-stderr" || bad "scanlog/capture-stderr"
+  rmdir "$tmp"
 }
 
 test_annotate

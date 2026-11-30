@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ipwatch — 即時查看特定 IP 與本機之間的封包往來，逐封包翻譯成中文說明
 # 用法：ipwatch <IPv4> [埠]
-# 環境變數：IPWATCH_IFACE（預設 enp1s0）、IPWATCH_HOST（預設 203.0.113.10）、IPWATCH_GAP（分隔線閒置秒數，預設 2）
-set -u
+# 環境變數：IPWATCH_IFACE、IPWATCH_HOST、IPWATCH_GAP（分隔線閒置秒數，預設 2）
+set -uo pipefail
 
 usage() {
     cat >&2 <<'EOF'
@@ -24,37 +24,39 @@ valid_ipv4() {
 
 [[ $# -ge 1 && $# -le 2 ]] || usage
 ip=$1; port=${2:-}
-valid_ipv4 "$ip" || { echo "錯誤：'$ip' 不是有效的 IPv4 位址（本機沒有公網 IPv6）" >&2; usage; }
+valid_ipv4 "$ip" || { echo "錯誤：'$ip' 不是有效的 IPv4 位址" >&2; usage; }
 if [[ -n $port ]]; then
-    [[ $port =~ ^[0-9]+$ ]] && (( 10#$port >= 1 && 10#$port <= 65535 )) || { echo "錯誤：埠號需為 1-65535" >&2; usage; }
+    [[ $port =~ ^[0-9]{1,5}$ ]] && (( 10#$port >= 1 && 10#$port <= 65535 )) || { echo "錯誤：埠號需為 1-65535" >&2; usage; }
+    port=$((10#$port))
 fi
 [[ $EUID -eq 0 ]] || { echo "錯誤：需要 root 權限（tcpdump 擷取封包）" >&2; exit 1; }
 command -v tcpdump >/dev/null || { echo "錯誤：找不到 tcpdump" >&2; exit 1; }
 
-iface=${IPWATCH_IFACE:-enp1s0}
-host=${IPWATCH_HOST:-203.0.113.10}
-dir=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+iface=${IPWATCH_IFACE:?錯誤：請設定 IPWATCH_IFACE}
+host=${IPWATCH_HOST:?錯誤：請設定 IPWATCH_HOST}
+valid_ipv4 "$host" || { echo "錯誤：IPWATCH_HOST 必須是本機 IPv4 位址" >&2; exit 2; }
+dir=$(dirname "$(readlink -f -- "$0")")
 filter="host $ip"
 [[ -n $port ]] && filter="host $ip and (port $port or icmp)"
 color=0; [[ -t 1 ]] && color=1
 
-echo "監看 $ip${port:+ 埠 $port}（介面 $iface；看不到被 Vultr 防火牆先擋下的封包）。Ctrl+C 結束並顯示統計。"
-errf=$(mktemp); trap 'rm -f "$errf" "$errf.failed"' EXIT
+errf=$(mktemp) || { echo "錯誤：無法建立 tcpdump 暫存檔" >&2; exit 1; }
+trap 'rm -f -- "$errf"' EXIT
+echo "監看 $ip${port:+ 埠 $port}（介面 $iface）。Ctrl+C 結束並顯示統計。"
 {
-    tcpdump -l -nn -tt -i "$iface" "$filter" 2>"$errf" &
+    tcpdump -p -l -nn -tt -i "$iface" "$filter" 2>"$errf" &
     tpid=$!
     while sleep 0.5; do
         if ! kill -0 "$tpid" 2>/dev/null; then
             # Ctrl+C 時 tcpdump 以 0 結束；其他非 0 代表啟動或擷取失敗，不能靜默當成「沒有封包」
             wait "$tpid"; rc=$?
             if [[ $rc -ne 0 && $rc -ne 130 ]]; then
-                echo "錯誤：tcpdump 已結束（exit $rc）：$(grep -v -e '^listening on' -e 'packets' "$errf" | head -3)" >&2
-                touch "$errf.failed"
+                echo "錯誤：tcpdump 已結束（exit $rc）：" >&2
+                cat -- "$errf" >&2
+                exit "$rc"
             fi
             break
         fi
         echo "TICK $(date +%s.%N)"
     done
-} | ( trap '' INT; exec awk -v host="$host" -v color="$color" -v gap="${IPWATCH_GAP:-2}" -f "$dir/lib/annotate.awk" )
-[[ -e $errf.failed ]] && exit 1
-exit 0
+} | ( trap '' INT; exec gawk -v host="$host" -v color="$color" -v gap="${IPWATCH_GAP:-2}" -f "$dir/lib/annotate.awk" )
