@@ -1,0 +1,3 @@
+1796055123.122406 IP 198.51.100.7.34856 > 203.0.113.10.443: Flags [S], seq 2775152413, win 42340, options [mss 1460,sackOK,TS val 81354782 ecr 0,nop,wscale 10], length 0
+1796055123.122489 IP 203.0.113.10.443 > 198.51.100.7.34856: Flags [S.], seq 1479573481, ack 2775152414, win 43440, options [mss 1460,sackOK,TS val 1873029545 ecr 81354782,nop,wscale 10], length 0
+1796055123.122507 IP 198.51.100.7.34856 > 203.0.113.10.443: Flags [.], ack 1, win 42, options [nop,nop,TS val 81354782 ecr 1873029545], length 0

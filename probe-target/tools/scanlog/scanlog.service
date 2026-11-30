@@ -1,0 +1,14 @@
+[Unit]
+Description=scanlog: 記錄連入本機的探測（/root/tools）
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/root/tools/scanlog/scanlog-capture
+Restart=always
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

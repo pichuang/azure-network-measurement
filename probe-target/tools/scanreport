@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# scanreport — 彙整 scanlog 紀錄：誰在探測這台主機
+# 用法：scanreport [YYYY-MM-DD | Nd] [--no-asn] [--dir DIR]
+# 環境變數：SCANREPORT_CACHE（ASN 快取，預設 /var/cache/scanlog/asn.tsv）
+set -u
+
+usage() {
+    cat >&2 <<'EOF'
+用法：scanreport [YYYY-MM-DD | Nd] [--no-asn] [--dir DIR]
+  不帶參數：今天
+  YYYY-MM-DD：指定日期
+  Nd：最近 N 天（含今天），例如 7d
+  --no-asn：不查詢 ASN／組織（完全不連外）
+  --dir：紀錄目錄（預設 /var/log/scanlog）
+EOF
+    exit 2
+}
+
+range=""; asn=1; dir=/var/log/scanlog
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --no-asn) asn=0 ;;
+        --dir) [[ $# -ge 2 ]] || usage; dir=$2; shift ;;
+        -h|--help) usage ;;
+        *) [[ -z $range ]] || usage; range=$1 ;;
+    esac
+    shift
+done
+range=${range:-$(date +%F)}
+lib=$(cd "$(dirname "$(readlink -f "$0")")/lib" && pwd)
+cache=${SCANREPORT_CACHE:-/var/cache/scanlog/asn.tsv}
+
+files=()
+if [[ $range =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && date -d "$range" >/dev/null 2>&1; then
+    label=$range
+    [[ -f $dir/$range.log ]] && files=( "$dir/$range.log" )
+elif [[ $range =~ ^([0-9]+)d$ ]] && (( BASH_REMATCH[1] >= 1 )); then
+    n=${BASH_REMATCH[1]}
+    label="最近 $n 天（$(date -d "-$((n-1)) day" +%F) ~ $(date +%F)）"
+    for ((i = n - 1; i >= 0; i--)); do
+        f="$dir/$(date -d "-$i day" +%F).log"; [[ -f $f ]] && files+=( "$f" )
+    done
+else
+    usage
+fi
+
+if [[ ${#files[@]} -eq 0 ]]; then
+    echo "沒有 $label 的紀錄（目錄 $dir）"
+    exit 0
+fi
+
+asnfile=""; note=""
+if [[ $asn == 1 ]]; then
+    mkdir -p "$(dirname "$cache")"; touch "$cache"
+    # 只查前 15 名來源中尚未快取的 IP（Team Cymru 批次 whois）
+    mapfile -t need < <(cut -f2 "${files[@]}" | sort | uniq -c | sort -k1,1nr -k2,2 | head -15 | awk '{print $2}' |
+        while read -r ip; do grep -q "^$ip"$'\t' "$cache" || echo "$ip"; done)
+    if [[ ${#need[@]} -gt 0 ]]; then
+        resp=$( { echo begin; echo verbose; printf '%s\n' "${need[@]}"; echo end; } | nc -w 10 whois.cymru.com 43 2>/dev/null)
+        awk -F'|' 'NR > 1 && NF >= 7 {
+                for (i = 1; i <= NF; i++) gsub(/^[ \t]+|[ \t]+$/, "", $i)
+                if ($1 ~ /^[0-9]+$/) printf "%s\tAS%s\t%s\n", $2, $1, $7
+            }' <<<"$resp" >> "$cache"
+        for ip in "${need[@]}"; do grep -q "^$ip"$'\t' "$cache" || { note="（部分 ASN 查詢失敗，以 ? 表示）"; break; }; done
+    fi
+    asnfile=$cache
+fi
+
+awk -v label="$label" -v days="${#files[@]}" -v asnfile="$asnfile" -f "$lib/report.awk" "${files[@]}"
+[[ -n $note ]] && echo "$note"
+exit 0

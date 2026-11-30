@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# scanlog-prune — 清理 scanlog 舊紀錄：先刪超過保留天數的檔案，總量仍超過上限時從最舊的開始刪；今天的檔案一律保留
+# 用法：scanlog-prune [目錄=/var/log/scanlog] [保留天數=30] [上限MB=200]
+set -eu
+dir=${1:-/var/log/scanlog}; days=${2:-30}; max_mb=${3:-200}
+[[ -d $dir ]] || exit 0
+today=$(date +%F)
+cutoff=$(date -d "-$days day" +%F)
+max_bytes=$(( max_mb * 1024 * 1024 ))
+
+shopt -s nullglob
+files=( "$dir"/????-??-??.log )
+for f in "${files[@]}"; do                       # 依檔名日期判斷，不依 mtime
+    d=$(basename "$f" .log)
+    [[ $d < $cutoff ]] && rm -f -- "$f"
+done
+
+files=( "$dir"/????-??-??.log )                  # glob 依字典序 = 日期由舊到新
+total=0; for f in "${files[@]}"; do total=$(( total + $(stat -c %s "$f") )); done
+for f in "${files[@]}"; do
+    (( total <= max_bytes )) && break
+    [[ $(basename "$f" .log) == "$today" ]] && continue
+    total=$(( total - $(stat -c %s "$f") )); rm -f -- "$f"
+done

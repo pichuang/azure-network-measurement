@@ -1,0 +1,9 @@
+[Unit]
+Description=scanlog: 每日清理舊紀錄
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

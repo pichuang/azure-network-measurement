@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# scanlog-capture — 持續記錄連入本機的探測（由 scanlog.service 執行）
+# 只記錄：TCP SYN（不含 ACK）、UDP、ICMP echo；排除 Vultr BGP 雜訊與 DNS/NTP 回應封包
+# 環境變數：SCANLOG_IFACE（預設 enp1s0）、SCANLOG_HOST（預設 203.0.113.10）、SCANLOG_DIR（預設 /var/log/scanlog）、
+#           SCANLOG_MAXDAY（單日上限 bytes，預設 50 MB）
+set -u
+iface=${SCANLOG_IFACE:-enp1s0}
+host=${SCANLOG_HOST:-203.0.113.10}
+out=${SCANLOG_DIR:-/var/log/scanlog}
+lib=$(cd "$(dirname "$(readlink -f "$0")")/../lib" && pwd)
+
+install -d -m 0750 "$out"
+filter="dst host $host and ((tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn) or udp or (icmp and icmp[icmptype] == icmp-echo))"
+filter="$filter and not (src net 169.254.0.0/16 and tcp port 179) and not (udp and (src port 53 or src port 123))"
+
+# tcpdump 的 stderr（介面錯誤、kernel drop 統計）保留給 journal
+tcpdump -l -nn -tt -i "$iface" "$filter" | awk -v host="$host" -v dir="$out" -v maxday="${SCANLOG_MAXDAY:-52428800}" -f "$lib/scanlog.awk"

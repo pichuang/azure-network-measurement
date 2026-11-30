@@ -1,0 +1,6 @@
+[Unit]
+Description=scanlog: 清理舊紀錄（30 天、200 MB）
+
+[Service]
+Type=oneshot
+ExecStart=/root/tools/scanlog/scanlog-prune /var/log/scanlog 30 200
