@@ -3,7 +3,8 @@
 # Source this script to set two environment variables in the current Bash shell.
 # Executing it only prints the values; neither mode changes network settings.
 update_source_ip() {
-    local private_ip="${SOURCE_PRIVATE_IP:-192.168.1.3}"
+    # Replace these example defaults with your own addresses, or pass overrides.
+    local private_ip="${SOURCE_PRIVATE_IP:-10.0.0.3}"
     local public_ip="${SOURCE_PUBLIC_IP:-203.0.113.1}"
 
     while (( $# )); do

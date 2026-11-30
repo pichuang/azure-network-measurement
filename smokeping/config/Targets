@@ -1,50 +1,50 @@
 *** Targets ***
 
+# Replace the example host addresses below with your own probe targets.
 probe = FPing
 
 menu = Top
-title = TaiwanNorth Network Latency Grapher
-remark = Welcome to the SmokePing website of TaiwanNorth. \
-         All VM is
+title = Example network latency
+remark = Measure latency to your configured targets.
 
 + Overview
 
 menu = Overview
 title = Overview
 
-++ CompareTCPandTCMP
+++ CompareTCPandICMP
 
 menu = Compare TCP and ICMP
 title = Compare TCP and ICMP
-host = /TaiwanNorthSites/ICMPSameVMSite /TaiwanNorthSites/TCPSameVMSite
+host = /ExampleTargets/ICMPHost /ExampleTargets/TCPHost
 
 
-+ TaiwanNorthSites
++ ExampleTargets
 
-menu = TaiwanNorth Sites
-title = TaiwanNorth Sites
+menu = Example targets
+title = Example targets
 
-++ ICMPSameVMSite
-menu = to VM in same VNet using ICMP
-title = to VM in same VNet using ICMP
-host = 10.100.2.37
+++ ICMPHost
+menu = Example VM over ICMP
+title = Example VM over ICMP
+host = 10.0.0.12
 
-++ TCPSameVMSite
+++ TCPHost
 probe = TCPPing
-menu = to VM in same VNet using TCPping
-title = to VM in same VNet using TCPping
-host = 10.100.2.37
+menu = Example VM over TCP
+title = Example VM over TCP port 22
+host = 10.0.0.12
 port = 22
 
-++ ICMPERPrimarySite
-menu = to ERPrimarySite
-title = to ERPrimarySite
-host = 10.1.1.1
+++ ICMPHostA
+menu = Example host A
+title = Example host A over ICMP
+host = 10.0.0.41
 
-++ ICMPERSecondarySite
-menu = to ERSecondarySite
-title = to ERSecondarySite
-host = 10.1.2.1
+++ ICMPHostB
+menu = Example host B
+title = Example host B over ICMP
+host = 10.0.0.42
 
 + InternetSites
 

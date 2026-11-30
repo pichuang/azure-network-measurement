@@ -19,7 +19,7 @@ Public Routing
 sockperf: == version #3.10-23.gited92afb185e6 ==
 sockperf[CLIENT] send on:sockperf: using recvfrom() to block on socket(s)
 
-[ 0] IP = 70.157.24.53    PORT = 11111 # TCP
+[ 0] IP = 203.0.113.10    PORT = 11111 # TCP
 sockperf: Warmup stage (sending a few dummy messages)...
 sockperf: Starting test...
 sockperf: Test end (interrupted by timer)
@@ -47,7 +47,7 @@ Private Routing
 sockperf: == version #3.10-23.gited92afb185e6 ==
 sockperf[CLIENT] send on:sockperf: using recvfrom() to block on socket(s)
 
-[ 0] IP = 10.100.2.38     PORT = 11111 # TCP
+[ 0] IP = 10.0.0.10       PORT = 11111 # TCP
 sockperf: Warmup stage (sending a few dummy messages)...
 sockperf: Starting test...
 sockperf: Test end (interrupted by timer)

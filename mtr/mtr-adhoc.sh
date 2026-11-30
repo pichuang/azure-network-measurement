@@ -3,10 +3,11 @@
 # Usage: ./mtr-adhoc.sh [IP]
 #
 
-# Change the default IP address to 168.95.1.1 if no argument is provided
-IP=${1:-"168.95.1.1"}
+# Set your own default target, or pass an IP address as the first argument.
+DEFAULT_TARGET="168.95.1.1"
+TARGET="${1:-$DEFAULT_TARGET}"
 
-sudo mtr -zb -o "LSDR BWV JM" "$IP"
+sudo mtr -zb -o "LSDR BWV JM" "$TARGET"
 
 # Or use the following command to enable TCP mode
-# sudo mtr -zb -o "LSDR NBAW VG JMXI" --tcp -P 53 "$IP"
+# sudo mtr -zb -o "LSDR NBAW VG JMXI" --tcp -P 53 "$TARGET"

@@ -26,7 +26,7 @@ sudo apt install -y mtr
 bash mtr/mtr-adhoc.sh 8.8.8.8
 ```
 
-To save TCP and ICMP reports in `mtr/report/`, run:
+To save TCP and ICMP reports in `mtr/report/`, set `TARGET` and `TCP_PORT` near the top of `mtr-report.sh` to your own address and port, then run:
 
 ```bash
 sudo bash mtr/mtr-report.sh

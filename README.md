@@ -21,12 +21,12 @@ Replace the example addresses with your own targets in the settings near the top
 
 | Tool | Where to set the target |
 | --- | --- |
-| 2ping | [`2ping/client/2ping-client-command.sh`](2ping/client/2ping-client-command.sh) |
-| iperf3 | [`iperf3/client/iperf3-client-command.sh`](iperf3/client/iperf3-client-command.sh) |
-| sockperf | [`sockperf/client/sockperf-client-command.sh`](sockperf/client/sockperf-client-command.sh) |
-| mtr | [`mtr/mtr-adhoc.sh`](mtr/mtr-adhoc.sh) and [`mtr/mtr-report.sh`](mtr/mtr-report.sh) |
+| 2ping | `PUBLIC_TARGET` and `PRIVATE_TARGET` in [`2ping/client/2ping-client-command.sh`](2ping/client/2ping-client-command.sh) |
+| iperf3 | `PUBLIC_TARGET` and `PRIVATE_TARGET` in [`iperf3/client/iperf3-client-command.sh`](iperf3/client/iperf3-client-command.sh) |
+| sockperf | `PUBLIC_TARGET` and `PRIVATE_TARGET` in [`sockperf/client/sockperf-client-command.sh`](sockperf/client/sockperf-client-command.sh) |
+| mtr | `DEFAULT_TARGET` in [`mtr/mtr-adhoc.sh`](mtr/mtr-adhoc.sh); `TARGET` and `TCP_PORT` in [`mtr/mtr-report.sh`](mtr/mtr-report.sh) |
 | deadman | Probe addresses in [`deadman/azure.conf`](deadman/azure.conf) |
-| asn | The lookup target you pass to `asn` |
+| asn | `TARGET` in [`asn/README.md`](asn/README.md#set-the-lookup-target) |
 | SmokePing | `host` entries in [`smokeping/config/Targets`](smokeping/config/Targets) |
 | tc | `DEV` and the ping target in [`tc/README.md`](tc/README.md) |
 | ifconfig.io | No probe target. Set `HOSTNAME` in [`ifconfig-io/.env`](ifconfig-io/.env) if needed. |

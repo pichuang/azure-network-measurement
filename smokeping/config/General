@@ -1,8 +1,9 @@
 *** General ***
 
-owner    = Phil Huang
-contact  = phil.huang@microsoft.com
-mailhost = my.mail.host
+# Replace these example contact and mail settings before enabling alerts.
+owner    = Network Operations
+contact  = admin@example.com
+mailhost = smtp.example.com
 # NOTE: do not put the Image Cache below cgi-bin
 # since all files under cgi-bin will be executed ... this is not
 # good for images.
