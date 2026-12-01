@@ -1,123 +1,140 @@
-# Probe Target Host
+# probe-target
 
-從 repo 根目錄執行 `cd probe-target`。本指南先用外部 ping 確認封包是否抵達 Linux 目標主機，再說明 TCP、UDP 和常駐記錄。
+## 一句話
 
-## 三步確認外部 ping
+在 Linux 目標主機確認探測封包是否抵達、主機有沒有回應，以及近幾天有哪些來源在探測。
 
-1. 在 Linux 目標主機安裝工具。需要 Bash 4.4+、GNU coreutils、GNU awk（`gawk`）、`tcpdump` 和 `ip`（`iproute2` 提供）。macOS 只用於外部驗證，例如 ping 和 traceroute。
+## 什麼時候用
 
-   ```bash
-   sudo apt install -y gawk tcpdump
-   ip -br -4 addr
-   ```
+- 想確認外部 ping 或 traceroute 的封包有沒有抵達目標。
+- 想分辨 TCP 連不上是沒看到請求、主機拒絕，還是回應沒有回到客戶端。
+- 想長期留存連入探測，並按來源、目的埠或時段查看報表。
 
-2. 在目標主機開啟 `ipwatch`。從剛才的輸出找出接收探測的介面和 IPv4；如果主機經過 NAT，填入介面上的位址，不是外部測試使用的公網位址。`SOURCE_IP` 填外部測試機的來源 IPv4，也就是目標主機會看到的位址。
+## 30 秒上手
 
-   ```bash
-   read -r -p '接收探測的介面：' IFACE
-   read -r -p '該介面上的 IPv4：' LOCAL_IP
-   read -r -p '外部測試機的來源 IPv4：' SOURCE_IP
-   sudo IPWATCH_IFACE="$IFACE" IPWATCH_HOST="$LOCAL_IP" tools/ipwatch "$SOURCE_IP"
-   ```
+在已安裝工具的 Linux 目標主機執行 `ip -br -4 addr`，查出接收探測的介面與 IPv4。`LOCAL_IP` 填該介面上的位址；若經過 NAT，這可能與外部連入的公開位址不同。`SOURCE_IP` 填目標主機實際會看到的測試機來源 IPv4。
 
-3. 從另一台主機 ping 目標的可達 IPv4。確認外層與主機防火牆都允許來自該測試機的 ICMP echo。
+```bash
+IFACE=eth0
+LOCAL_IP=10.0.0.12
+SOURCE_IP=198.51.100.27
+sudo IPWATCH_IFACE="$IFACE" IPWATCH_HOST="$LOCAL_IP" ipwatch "$SOURCE_IP"
+```
 
-   ```bash
-   printf '目標主機的可達 IPv4：'
-   read -r TARGET_IP
-   ping -c 3 "$TARGET_IP"
-   ```
+保持 `ipwatch` 開啟。在外部測試機把 `TARGET_IP` 換成能連到的目標 IPv4，再傳送 3 次 ping。
 
-`ipwatch` 的合成輸出範例：
+```bash
+TARGET_IP=203.0.113.10
+ping -c 3 "$TARGET_IP"
+```
+
+先看目標主機有沒有印出 `ECHO-REQUEST`，再看有沒有 `ECHO-REPLY`。按 `Ctrl+C` 停止 `ipwatch` 並查看統計。
+
+## 常用範例
+
+| 我想… | 指令 | 白話說明 |
+| --- | --- | --- |
+| 在目標主機比對 TCP 443 封包 | `sudo SOURCE_IP=198.51.100.27 IPWATCH_IFACE=eth0 IPWATCH_HOST=10.0.0.12 IPWATCH_PORT=443 ./probe-target/run.sh watch` | 從 repo 根目錄監看指定來源與本機之間的 TCP 443 封包，也會顯示 ICMP。 |
+| 從外部測試 TCP 443 | `nc -zv -w 3 203.0.113.10 443` | 嘗試連線 3 秒，再到目標主機對照 `ipwatch` 的握手或拒絕訊息。 |
+| 從外部做 ICMP traceroute | `sudo traceroute -I 203.0.113.10` | 用 ICMP echo 測路徑；即使中間的節點不回應，仍可在目標主機確認探測是否抵達。 |
+| 從外部做預設 UDP traceroute | `traceroute -n 203.0.113.10` | 送 UDP 探測，不做名稱查詢；在目標主機確認有沒有 `UDP-PROBE` 或 `PORT-UNREACH`。 |
+| 查今天的探測 | `sudo scanreport --no-asn` | 從本機紀錄彙整今天的探測，不會連外。 |
+| 查最近 7 天的探測 | `sudo SCANREPORT_RANGE=7d ./probe-target/run.sh report` | 從 repo 根目錄查含今天在內的 7 天，不會連外。 |
+| 查指定日期的探測 | `sudo scanreport 2026-12-01` | 只讀指定日期的紀錄，日期以目標主機的本地時間為準。 |
+
+`scanreport` 預設不連外，`Nd` 最多查 366 天；用了其他紀錄目錄時，以 `--dir` 指定。只有 `--asn` 會用 `nc`（Ubuntu 的 `netcat-openbsd`）將前 15 名中未快取的來源 IP 送到外部 WHOIS 服務。確認能對外提供這些 IP 後才開啟；快取預設為 `/var/cache/scanlog/asn.tsv`，可用 `SCANREPORT_CACHE` 指定其他位置。
+
+## 看懂輸出
+
+`ipwatch` 封包輸出範例：
 
 ```text
 00:00:01.125  ← IN   ICMP -              ECHO-REQUEST  ping 請求
 00:00:01.250  → OUT  ICMP -              ECHO-REPLY    ping 回應
 ```
 
-`推論`：看到 `ECHO-REQUEST` 通常表示請求已抵達監看的介面；看到 `ECHO-REPLY` 則表示該介面有送出回應。若目標主機沒看到封包，先核對介面、兩端位址和 NAT，再檢查外層防火牆或路由。
+由左到右是封包時間（精確到毫秒）、進出方向、協定、埠（ICMP 沒有埠，顯示 `-`）、事件名稱及白話說明。看到 `ECHO-REQUEST` 表示監看的介面有收到請求；看到 `ECHO-REPLY` 表示該介面送出回應，但不代表外部測試機已收到。
 
-`ipwatch` 會標示 1 秒內未觀察到回應的探測（`NO-RESPONSE`），並在沒有待回應探測且閒置 2 秒後印分隔線。可用 `IPWATCH_GAP` 調整閒置秒數。按 Ctrl+C 結束並查看統計。擷取無法啟動時，工具會顯示錯誤並以非零狀態結束。
+TCP 的 `SYN` → `SYN-ACK` → `ACK` 表示完成握手；`RST` 表示連線被拒絕或重設。UDP 探測若有 `PORT-UNREACH`，表示收到 ICMP 埠不可達。`NO-RESPONSE` 只表示 1 秒內未觀察到回應；沒有待回應探測且閒置 2 秒後會印分隔線，可用 `IPWATCH_GAP` 調整閒置時間。
 
-## 驗證 TCP 和 UDP
+`scanreport` 的來源表節錄範例：
 
-外層防火牆影響封包能否抵達主機，主機防火牆影響封包抵達後如何處理。請從外部驗證；從主機或同一網路測試不一定經過相同路徑。
+```text
+scanlog 報表：2026-12-01（共 1 天的紀錄）
+總筆數 7、不重複來源 3
 
-在使用 UFW 的目標主機上，先檢查規則與順序：
-
-```bash
-sudo ufw status numbered
+── 前 15 名來源 ──
+   筆數  來源IP        ASN  組織  協定/埠
+    3  198.51.100.7    -    -     UDP/33434,UDP/33435
 ```
 
-若要讓 UDP traceroute 抵達終點，在外層防火牆允許測試來源到 UDP `33434–33534`。若這段埠沒有服務且被 UFW 丟棄，可新增拒絕規則，讓主機回 ICMP port unreachable，而不開放 UDP 服務。確認既有規則不會先攔截探測：
+摘要列出實際讀到幾天的紀錄、探測總筆數與不重複來源數。表格先看 `筆數` 和 `來源IP`；`ASN` 與 `組織` 未查詢時是 `-`，`協定/埠` 是該來源使用過的探測類型。報表也列出前 15 名目的埠及每小時探測量。
+
+## 安裝方式
+
+| 方式 | 指令與用途 |
+| --- | --- |
+| Ubuntu 直接安裝 | 在 Ubuntu 22.04 或 24.04 目標主機的 repo 根目錄執行 `sudo ./install.sh probe-target`；要安裝 `scanlog` 時加 `--service`。 |
+| 遠端安裝 | 工具發布到指定版本後，在目標主機執行下方的 `curl` 指令，將 repo 安裝到 `/opt/azure-network-measurement`。 |
+| Docker | 專用映像尚未發布。建議直接在目標主機執行；見下方容器限制。 |
+| 離線安裝 | 在線上主機打包後，在相同 Ubuntu 版本及架構的目標主機解開安裝。 |
+
+`ipwatch` 與 `scanreport` 是 CLI，安裝器會把指令及其 AWK 檔放到 `/opt/probe-target`，並在 `/usr/local/bin` 建立指令連結。根安裝器會安裝 `gawk`、`tcpdump`、`iproute2`；`scanlog` 還會用到 Ubuntu 基本系統中 `util-linux` 提供的 `flock`。
+
+遠端安裝：把 `ref` 換成已包含此工具安裝入口且信任的 Git 標籤。
 
 ```bash
-read -r -p '外部測試機的來源 IPv4：' SOURCE_IP
-sudo ufw reject in proto udp from "$SOURCE_IP" to any port 33434:33534
+ref=main
+curl -fsSL "https://raw.githubusercontent.com/pichuang/azure-network-measurement/$ref/install.sh" | sudo ANM_REF="$ref" bash -s -- probe-target
 ```
 
-保持 `ipwatch` 開啟。在外部 Linux 測試機執行下列指令；工具可能需要另外安裝。macOS 可用 `ping` 和 `traceroute` 做 ICMP 和預設 UDP 驗證。
+離線打包：在有網路且裝有 Podman 或 Docker 的主機，從 repo 根目錄執行。`ubuntu` 和 `arch` 都要與目標相同。根打包器已收錄 `probe-target/tools/`。
 
 ```bash
-read -r -p '目標主機的可達 IPv4：' TARGET_IP
-sudo traceroute -I "$TARGET_IP"
-nc -zv -w 3 "$TARGET_IP" 443
-traceroute -n "$TARGET_IP"
+ubuntu=24.04
+arch=amd64
+./install.sh bundle probe-target --ubuntu "$ubuntu" --arch "$arch"
 ```
 
-| 測試 | `ipwatch` 可能看到 | 如何解讀 |
-|---|---|---|
-| ICMP traceroute | `ECHO-REQUEST` → `ECHO-REPLY` | 終點有回應；中間節點仍可能限速或不回應 |
-| TCP 443 | `SYN` → `SYN-ACK` → `ACK`，或 `RST` | TCP 443 要有服務在該埠監聽，且防火牆放行，才會看到 `SYN-ACK`；`RST` 通常表示埠未開啟，也可能是防火牆主動拒絕 |
-| UDP traceroute | `UDP-PROBE` → `PORT-UNREACH` | 通常表示探測抵達終點；沒看到回應時，檢查防火牆規則、ICMP 限速和回程路徑 |
-
-若用 `mtr -u` 交叉驗證，先以 1 秒間隔測試，降低 ICMP 限速造成假性遺失的機率。`traceroute -U` 在部分 Linux 實作預設探測 UDP 53；若該埠有 DNS 服務，不要套用拒絕規則。進階對照測試可改測 TCP `8888` 等確認未開放的埠；`NO-RESPONSE` 只表示在觀察期限內未看到回應。
-
-## 啟用常駐記錄
-
-在使用 systemd 的 Linux 目標主機上，用 `sudo` 從可信任的 checkout 安裝。擷取和清理程式安裝到 root 擁有的 `/opt/probe-target`，unit 複製到 `/etc/systemd/system/`。可以重跑安裝；它會保留 `/etc/default/scanlog`。清理與擷取使用專用 `scanlog` 帳號，只有擷取服務有 `CAP_NET_RAW`。`scanlog-capture` 用 `flock`（`util-linux` 提供）避免兩個程序同時寫入。
+離線安裝：從放置離線包的資料夾執行。若要安裝 `scanlog`，在最後一條指令加 `--service`。
 
 ```bash
-sudo bash tools/scanlog/install
+archive=anm-probe-target-ubuntu24.04-amd64.tar.gz
+mkdir -p anm-probe-target-offline
+tar -xzf "$archive" -C anm-probe-target-offline
+cd anm-probe-target-offline
+sudo ./install.sh probe-target --offline
+```
+
+容器限制：`scanlog` 依靠目標主機的 systemd 常駐，不適合部署在一般應用容器。`tcpdump` 要看 Linux 主機的介面，需要主機網路（`--network host`）和 `CAP_NET_RAW`；`ipwatch` 本身也要求 root。`scanreport` 只需能讀取紀錄檔，不需要擷取權限。
+
+## 常駐服務
+
+`scanlog.service` 在目標主機記錄封包，`scanlog-prune.timer` 每日觸發清理；兩者都不開監聽埠。從可信任的 checkout 根目錄安裝，再設定 `/etc/default/scanlog`：
+
+```bash
+sudo ./install.sh probe-target --service
 ip -br -4 addr
 sudoedit /etc/default/scanlog
 ```
 
-在 `/etc/default/scanlog` 填入剛查到的介面（`SCANLOG_IFACE`）和本機 IPv4（`SCANLOG_HOST`）。預設紀錄目錄是 `SCANLOG_DIR=/var/log/scanlog`，由 `scanlog` 帳號擁有。儲存後啟動服務與定時清理：
+安裝器沿用既有 `scanlog` 安裝程式，建立專用帳號、安裝單元並保留設定。第二條指令列出介面和 IPv4；在設定檔填上 `SCANLOG_IFACE` 及 `SCANLOG_HOST`。離線安裝的第一條指令加 `--offline`。尚未填設定時，安裝器只安裝單元；填好後重跑同一條安裝指令，或用下表指令啟用。
 
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now scanlog.service scanlog-prune.timer
-sudo systemctl status scanlog.service scanlog-prune.timer
-sudo journalctl -u scanlog.service -n 20
-```
+| 動作 | 指令 | 白話說明 |
+| --- | --- | --- |
+| 啟動並設為開機自動啟動 | `sudo systemctl enable --now scanlog.service scanlog-prune.timer` | 立即開始記錄，並排程每日清理。 |
+| 停止 | `sudo systemctl stop scanlog.service scanlog-prune.timer` | 停止記錄與定時清理，保留既有紀錄。 |
+| 查看狀態 | `systemctl status --no-pager scanlog.service scanlog-prune.timer` | 確認擷取服務與計時器是否啟用。 |
+| 查看日誌 | `sudo journalctl -u scanlog.service -n 50 --no-pager` | 查看最近 50 筆擷取服務日誌，找出介面或權限錯誤。 |
 
-- **紀錄範圍**：TCP SYN（不含 ACK）、UDP、ICMP echo request。排除 link-local 來源的 TCP 179 與 UDP 來源埠 53、123。擷取可能因防火牆或封包丟棄而不完整。
-- **檔案與上限**：`YYYY-MM-DD.log` 使用系統本地時間，TSV 欄位依序為時間、來源 IP、協定、目的埠或 `echo`。單日預設 50 MiB（`SCANLOG_MAXDAY`，以 bytes 設定）。上限包含 `# scanlog: capped`；空間不足以寫標記時不追加。調低上限不會截斷既有紀錄。
-- **清理**：每天清理超過 30 天的紀錄，並將總量降至 200 MiB 以下；當天紀錄一律保留，因此可能超過總量限制。
+`scanlog` 記錄 TCP SYN（不含 ACK）、UDP 與 ICMP echo request，排除 link-local 來源的 TCP 179 與 UDP 來源埠 53、123。`/var/log/scanlog/YYYY-MM-DD.log` 使用系統本地時間，TSV 欄位依序為時間、來源 IP、協定、目的埠或 `echo`。單日預設上限 50 MiB（`SCANLOG_MAXDAY` 以位元組設定）；每日清理超過 30 天的檔案，總量目標為 200 MiB，當天紀錄即使超出總量也會保留。
 
-若要改用其他目錄，先建立僅 `scanlog` 帳號可寫的實體目錄，再更新 `SCANLOG_DIR`。用 `sudo systemctl edit` 分別為 `scanlog.service` 和 `scanlog-prune.service` 加入 `[Service]`，以空的 `ReadWritePaths=` 清除預設，再用另一個 `ReadWritePaths=` 指定新目錄的絕對路徑。重新載入 unit 後重啟 `scanlog.service`。報表也須指定新目錄。
+若改用其他紀錄目錄，請先建立僅 `scanlog` 可寫的實體目錄，再修改 `SCANLOG_DIR`。用 `systemctl edit` 在擷取與清理單元的 `[Service]` 重設 `ReadWritePaths=`，並新增指定新目錄的 `ReadWritePaths=`。重啟擷取服務，查報表時也指向新目錄。若從舊的 `systemctl link` 安裝升級，先停止舊服務、備份紀錄，確認 `scanlog` 帳號可讀寫，再用 `systemctl reenable` 更新兩個單元的啟用連結。
 
-若從舊版的 `systemctl link` 安裝升級，先停止舊的 `scanlog.service` 和 `scanlog-prune.timer`。備份舊紀錄，並確認要保留的日誌可由 `scanlog` 帳號讀寫。完成新版安裝與設定後，用 `sudo systemctl reenable scanlog.service scanlog-prune.timer` 更新啟用連結，再啟動服務與 timer。
+## 常見問題
 
-## 查看探測報表
+**外部連不到或看不到封包？** 先用 `ip -br -4 addr` 核對目標介面和 NAT 後的本機 IPv4，再用外部主機重測；從同一網路測試不一定經過相同路徑。封包未抵達時查外層防火牆及路由；看到回應但外部沒收到時查回程路徑。
 
-首次執行先用不連外的模式。報表顯示前 15 名來源、前 15 名目的埠和每小時分布。
+**權限錯誤？** `ipwatch` 需要 `sudo` 擷取封包；只有 `scanlog` 的擷取服務需要 `CAP_NET_RAW`。`scanreport` 讀不到紀錄時，請用 `sudo` 或有讀取權限的帳號。
 
-```bash
-sudo tools/scanreport --no-asn
-sudo tools/scanreport 7d
-sudo tools/scanreport 2026-12-01
-```
-
-不指定日期時查詢今天。`Nd` 包含今天，最多 366 天。若改過紀錄目錄，用 `--dir` 指定。權限不足時，請用 `sudo` 或改用有權限的帳號。
-
-只有加上 `--asn` 才會透過 `nc`（Ubuntu 的 `netcat-openbsd`）將前 15 名中未快取的來源 IP 送到外部 WHOIS 服務。先確認可以分享這些來源 IP 再開啟。預設快取在 `/var/cache/scanlog/asn.tsv`，權限 `0600`；可用 `SCANREPORT_CACHE` 指定其他位置。
-
-## 執行測試
-
-```bash
-sudo bash tools/tests/run.sh
-```
-
-測試在 Linux 上執行，使用合成封包與暫存目錄，不連外。
+**防火牆要開哪個埠？** ping 需要 ICMP echo；TCP 測試要允許指定的 TCP 埠（例如 `443/tcp`），而且主機要有服務監聽才能完成握手。預設 UDP traceroute 可先檢查外層規則是否允許 `33434–33534/udp`，再確認主機是否允許回送 ICMP 埠不可達。若用 UFW，先執行 `sudo ufw status numbered` 查看規則順序；不要對正在提供服務的 UDP 埠加拒絕規則。
