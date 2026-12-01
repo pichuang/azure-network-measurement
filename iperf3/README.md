@@ -20,7 +20,7 @@
 iperf3 -s
 ```
 
-在客戶端的 repo 根目錄執行下列指令。把 `TARGET` 換成伺服器位址。
+在客戶端的儲存庫根目錄執行下列指令。把 `TARGET` 換成伺服器位址。
 
 ```bash
 TARGET=203.0.113.10 ./iperf3/run.sh tcp
@@ -30,7 +30,7 @@ TARGET=203.0.113.10 ./iperf3/run.sh tcp
 
 ## 常用範例
 
-以下指令都在客戶端的 repo 根目錄執行。
+以下指令都在客戶端的儲存庫根目錄執行。
 
 | 我想… | 指令 | 白話說明 |
 | --- | --- | --- |
@@ -67,21 +67,16 @@ UDP 結果另外會列出 `Jitter`（封包到達間隔的變動量，單位為�
 
 | 方式 | 指令與用途 |
 | --- | --- |
-| Ubuntu 直接安裝 | 有 Git 的主機可貼上 `git clone https://github.com/pichuang/azure-network-measurement.git && cd azure-network-measurement && sudo ./install.sh iperf3`，下載 repo 並安裝 iperf3。已有 repo 時只需在根目錄執行 `sudo ./install.sh iperf3`；伺服器要常駐時改用 `sudo ./install.sh iperf3 --service`。 |
-| 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- iperf3`，把 repo 安裝檔放到 `/opt/azure-network-measurement` 並安裝 iperf3。 |
-| Docker | 在客戶端執行 `docker run --rm -it --network host ghcr.io/pichuang/anm-iperf3 -c 203.0.113.10`，量測往已啟動的伺服器的 TCP 吞吐量。 |
+| Ubuntu 直接安裝 | 在儲存庫根目錄執行 `sudo ./install.sh iperf3`；伺服器要啟動常駐服務時，改用 `sudo ./install.sh iperf3 --service`。 |
+| 遠端安裝 | 新版安裝器發布後，在 Bash 執行 `(set -o pipefail; curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- iperf3)`，把檔案放到 `/opt/azure-network-measurement` 並安裝 iperf3。 |
+| Docker | 映像發布後，在客戶端執行 `docker run --rm --network host ghcr.io/pichuang/anm-iperf3 -c 203.0.113.10`，量測往已啟動的伺服器的 TCP 吞吐量。 |
 | 離線安裝 | 在有網路且裝有 Podman 或 Docker 的主機執行 `./install.sh bundle iperf3 --ubuntu 24.04 --arch amd64`，把 `dist/anm-iperf3-ubuntu24.04-amd64.tar.gz` 複製到目標主機並放在目前資料夾，再執行 `mkdir -p anm-iperf3-offline && tar -xzf anm-iperf3-ubuntu24.04-amd64.tar.gz -C anm-iperf3-offline && cd anm-iperf3-offline && sudo ./install.sh iperf3 --offline`。打包時請選與目標相同的 Ubuntu 版本和架構。 |
 
-遠端安裝若要固定版本，把以下的 `ref` 換成要使用的 Git 標籤。下載腳本和 repo 封存檔會使用同一個版本。
-
-```bash
-ref=main
-curl -fsSL "https://raw.githubusercontent.com/pichuang/azure-network-measurement/$ref/install.sh" | sudo ANM_REF="$ref" bash -s -- iperf3
-```
+要固定遠端版本或先檢查再執行，見[遠端安裝說明](../README.md#curl--bash-遠端安裝)。
 
 ## 常駐服務
 
-在伺服器的 repo 根目錄執行 `sudo ./install.sh iperf3 --service`，會安裝並立即啟動 `iperf3.service`，也會設定開機自動啟動。離線包可改用 `sudo ./install.sh iperf3 --offline --service`。服務監聽 `5201`。
+在伺服器的儲存庫根目錄執行 `sudo ./install.sh iperf3 --service`，會安裝並立即啟動 `iperf3.service`，也會設定開機自動啟動。離線包可改用 `sudo ./install.sh iperf3 --offline --service`。控制連線使用 `5201/tcp`；做 UDP 測試時也要允許 `5201/udp`。
 
 | 動作 | 指令 | 用途 |
 | --- | --- | --- |

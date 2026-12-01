@@ -12,7 +12,7 @@
 
 ## 30 秒上手
 
-在已安裝工具的 Linux 目標主機執行 `ip -br -4 addr`，查出接收探測的介面與 IPv4。`LOCAL_IP` 填該介面上的位址；若經過 NAT，這可能與外部連入的公開位址不同。`SOURCE_IP` 填目標主機實際會看到的測試機來源 IPv4。
+先在 Linux 目標主機[安裝工具](#安裝方式)，再執行 `ip -br -4 addr` 查出接收探測的介面與 IPv4。`LOCAL_IP` 填該介面上的位址；若經過 NAT，這可能與外部連入的公開位址不同。`SOURCE_IP` 填目標主機實際會看到的測試機來源 IPv4。
 
 ```bash
 IFACE=eth0
@@ -34,15 +34,16 @@ ping -c 3 "$TARGET_IP"
 
 | 我想… | 指令 | 白話說明 |
 | --- | --- | --- |
-| 在目標主機比對 TCP 443 封包 | `sudo SOURCE_IP=198.51.100.27 IPWATCH_IFACE=eth0 IPWATCH_HOST=10.0.0.12 IPWATCH_PORT=443 ./probe-target/run.sh watch` | 從 repo 根目錄監看指定來源與本機之間的 TCP 443 封包，也會顯示 ICMP。 |
+| 在目標主機比對 TCP 443 封包 | `sudo SOURCE_IP=198.51.100.27 IPWATCH_IFACE=eth0 IPWATCH_HOST=10.0.0.12 IPWATCH_PORT=443 ./probe-target/run.sh watch` | 從儲存庫根目錄監看指定來源與本機之間的 TCP 443 封包，也會顯示 ICMP。 |
 | 從外部測試 TCP 443 | `nc -zv -w 3 203.0.113.10 443` | 嘗試連線 3 秒，再到目標主機對照 `ipwatch` 的握手或拒絕訊息。 |
 | 從外部做 ICMP traceroute | `sudo traceroute -I 203.0.113.10` | 用 ICMP echo 測路徑；即使中間的節點不回應，仍可在目標主機確認探測是否抵達。 |
 | 從外部做預設 UDP traceroute | `traceroute -n 203.0.113.10` | 送 UDP 探測，不做名稱查詢；在目標主機確認有沒有 `UDP-PROBE` 或 `PORT-UNREACH`。 |
 | 查今天的探測 | `sudo scanreport --no-asn` | 從本機紀錄彙整今天的探測，不會連外。 |
-| 查最近 7 天的探測 | `sudo SCANREPORT_RANGE=7d ./probe-target/run.sh report` | 從 repo 根目錄查含今天在內的 7 天，不會連外。 |
+| 查最近 7 天的探測 | `sudo SCANREPORT_RANGE=7d ./probe-target/run.sh report` | 從儲存庫根目錄查含今天在內的 7 天，不會連外。 |
 | 查指定日期的探測 | `sudo scanreport 2026-12-01` | 只讀指定日期的紀錄，日期以目標主機的本地時間為準。 |
+| 查詢可調參數 | `./probe-target/run.sh --help` | 顯示 `watch`、`report` 及可直接傳參數的 `ipwatch`、`scanreport` 模式，不開始擷取或讀取紀錄。 |
 
-`scanreport` 預設不連外，`Nd` 最多查 366 天；用了其他紀錄目錄時，以 `--dir` 指定。只有 `--asn` 會用 `nc`（Ubuntu 的 `netcat-openbsd`）將前 15 名中未快取的來源 IP 送到外部 WHOIS 服務。確認能對外提供這些 IP 後才開啟；快取預設為 `/var/cache/scanlog/asn.tsv`，可用 `SCANREPORT_CACHE` 指定其他位置。
+`scanreport` 預設不連外，`Nd` 最多查 366 天；若紀錄不在預設目錄，直接執行 `scanreport` 時用 `--dir`，用 `run.sh report` 時設 `SCANLOG_DIR`。啟用 `--asn`（或 `run.sh report` 的 `SCANREPORT_ASN=1`）才會用 `nc` 將前 15 名中未快取的來源 IP 送到外部 WHOIS 服務。確認能對外提供這些 IP 後才開啟。`scanreport` 本身另支援 `SCANREPORT_CACHE`，可換掉預設的 `/var/cache/scanlog/asn.tsv`。
 
 ## 看懂輸出
 
@@ -74,9 +75,9 @@ scanlog 報表：2026-12-01（共 1 天的紀錄）
 
 | 方式 | 指令與用途 |
 | --- | --- |
-| Ubuntu 直接安裝 | 在 Ubuntu 22.04 或 24.04 目標主機的 repo 根目錄執行 `sudo ./install.sh probe-target`；要安裝 `scanlog` 時加 `--service`。 |
-| 遠端安裝 | 工具發布到指定版本後，在目標主機執行下方的 `curl` 指令，將 repo 安裝到 `/opt/azure-network-measurement`。 |
-| Docker | 用 `ghcr.io/pichuang/anm-probe-target` 執行 `ipwatch` 或 `scanreport`。在目標主機擷取封包，或掛載紀錄目錄產生報表，指令見下方。 |
+| Ubuntu 直接安裝 | 在 Ubuntu 22.04 或 24.04 目標主機的儲存庫根目錄執行 `sudo ./install.sh probe-target`；要安裝 `scanlog` 時加 `--service`。 |
+| 遠端安裝 | 新版安裝器發布後，在 Bash 執行 `(set -o pipefail; curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- probe-target)`，把檔案放到 `/opt/azure-network-measurement` 並安裝 probe-target。 |
+| Docker | 映像發布後，用 `ghcr.io/pichuang/anm-probe-target` 在目標主機擷取封包，或掛載紀錄目錄產生報表，指令見下方。 |
 | 離線安裝 | 在線上主機打包後，在相同 Ubuntu 版本及架構的目標主機解開安裝。 |
 
 `ipwatch` 與 `scanreport` 是 CLI，安裝器會把指令及其 AWK 檔放到 `/opt/probe-target`，並在 `/usr/local/bin` 建立指令連結。根安裝器會安裝 `gawk`、`tcpdump`、`iproute2` 和 `netcat-openbsd`；`scanlog` 還會用到 Ubuntu 基本系統中 `util-linux` 提供的 `flock`。
@@ -101,14 +102,9 @@ docker run --rm --network none -v "$LOGS:/logs:ro" ghcr.io/pichuang/anm-probe-ta
 
 常駐記錄仍在目標主機上用 systemd 執行，不透過此映像啟動 `scanlog`。
 
-遠端安裝：把 `ref` 換成已包含此工具安裝入口且信任的 Git 標籤。
+要固定遠端版本或先檢查再執行，見[遠端安裝說明](../README.md#curl--bash-遠端安裝)；把工具名稱 `iperf3` 改為 `probe-target`。先檢查時也請查閱 `probe-target/install.sh`。
 
-```bash
-ref=main
-curl -fsSL "https://raw.githubusercontent.com/pichuang/azure-network-measurement/$ref/install.sh" | sudo ANM_REF="$ref" bash -s -- probe-target
-```
-
-離線打包：在有網路且裝有 Podman 或 Docker 的主機，從 repo 根目錄執行。`ubuntu` 和 `arch` 都要與目標相同。根打包器已收錄 `probe-target/tools/`。
+離線打包：在有網路且裝有 Podman 或 Docker 的主機，從儲存庫根目錄執行。`ubuntu` 和 `arch` 都要與目標相同。打包器會把 `probe-target/tools/` 和所需套件收進離線包，存到 `dist/`。
 
 ```bash
 ubuntu=24.04
@@ -116,19 +112,19 @@ arch=amd64
 ./install.sh bundle probe-target --ubuntu "$ubuntu" --arch "$arch"
 ```
 
-離線安裝：從放置離線包的資料夾執行。若要安裝 `scanlog`，在最後一條指令加 `--service`。
+離線安裝：把 `dist/` 中產生的離線包複製到目標主機，從放置離線包的資料夾執行。若選了不同版本或架構，請改用實際檔名。若要安裝 `scanlog`，在最後一條指令加 `--service`。
 
 ```bash
 archive=anm-probe-target-ubuntu24.04-amd64.tar.gz
-mkdir -p anm-probe-target-offline
-tar -xzf "$archive" -C anm-probe-target-offline
-cd anm-probe-target-offline
+mkdir -p anm-probe-target-offline &&
+tar -xzf "$archive" -C anm-probe-target-offline &&
+cd anm-probe-target-offline &&
 sudo ./install.sh probe-target --offline
 ```
 
 ## 常駐服務
 
-`scanlog.service` 在目標主機記錄封包，`scanlog-prune.timer` 每日觸發清理；兩者都不開監聽埠。從可信任的 checkout 根目錄安裝，再設定 `/etc/default/scanlog`：
+`scanlog.service` 在目標主機記錄封包，`scanlog-prune.timer` 每日觸發清理；兩者都不開監聽埠。從可信任的儲存庫根目錄安裝，再設定 `/etc/default/scanlog`：
 
 ```bash
 sudo ./install.sh probe-target --service
@@ -136,7 +132,7 @@ ip -br -4 addr
 sudoedit /etc/default/scanlog
 ```
 
-安裝器沿用既有 `scanlog` 安裝程式，建立專用帳號、安裝單元並保留設定。第二條指令列出介面和 IPv4；在設定檔填上 `SCANLOG_IFACE` 及 `SCANLOG_HOST`。離線安裝的第一條指令加 `--offline`。尚未填設定時，安裝器只安裝單元；填好後重跑同一條安裝指令，或用下表指令啟用。
+第一條指令建立專用帳號、安裝服務單元並保留既有設定；離線安裝要加 `--offline`。第二條列出介面和 IPv4；第三條開啟設定檔，填上 `SCANLOG_IFACE` 及 `SCANLOG_HOST`。尚未填設定或未執行 systemd 時，安裝器只安裝單元，不啟動服務。填好後，在有 systemd 的主機重跑第一條指令，或用下表指令啟用。
 
 | 動作 | 指令 | 白話說明 |
 | --- | --- | --- |

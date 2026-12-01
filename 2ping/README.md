@@ -20,7 +20,7 @@
 2ping --listen --port 15998
 ```
 
-在客戶端的 repo 根目錄執行下列指令。把 `TARGET` 換成伺服器位址。
+在客戶端的儲存庫根目錄執行下列指令。把 `TARGET` 換成伺服器位址。
 
 ```bash
 TARGET=203.0.113.10 ./2ping/run.sh ping
@@ -30,13 +30,14 @@ TARGET=203.0.113.10 ./2ping/run.sh ping
 
 ## 常用範例
 
-以下指令都在客戶端的 repo 根目錄執行。
+以下指令都在客戶端的儲存庫根目錄執行。
 
 | 我想… | 指令 | 白話說明 |
 | --- | --- | --- |
 | 看來回延遲和掉包 | `TARGET=203.0.113.10 ./2ping/run.sh ping` | 以固定間隔送出 5 次 UDP 探測。 |
 | 依延遲調整探測間隔 | `TARGET=10.0.0.10 COUNT=20 ./2ping/run.sh adaptive` | 依來回延遲調整間隔，共送出 20 次探測。 |
 | 扣除對端處理時間 | `TARGET=203.0.113.10 COUNT=1000 ./2ping/run.sh adjusted` | 以自適應間隔探測 1000 次，從來回延遲扣除對端處理時間。 |
+| 探測自訂連接埠 | `TARGET=203.0.113.10 PORT=16000 ./2ping/run.sh ping` | 向 UDP 16000 送 5 次探測；伺服器也須用同一個埠監聽。 |
 | 查詢可調參數 | `./2ping/run.sh --help` | 顯示各模式與環境變數的預設值，不會開始量測。 |
 
 ## 看懂輸出
@@ -62,23 +63,18 @@ Ubuntu 直接安裝與遠端安裝支援 22.04 和 24.04，兩端都需要安裝
 
 | 方式 | 指令與用途 |
 | --- | --- |
-| Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh 2ping`；伺服器要安裝並啟動本 repo 的常駐服務時，改用 `sudo ./install.sh 2ping --service`。 |
-| 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- 2ping`，把 repo 安裝檔放到 `/opt/azure-network-measurement` 並安裝 2ping。 |
-| Docker | 在客戶端執行 `docker run --rm -it --network host ghcr.io/pichuang/anm-2ping --count 5 203.0.113.10`，向已啟動的伺服器送出 5 次探測。 |
+| Ubuntu 直接安裝 | 在儲存庫根目錄執行 `sudo ./install.sh 2ping`；伺服器要安裝並啟動本儲存庫的常駐服務時，改用 `sudo ./install.sh 2ping --service`。 |
+| 遠端安裝 | 新版安裝器發布後，在 Bash 執行 `(set -o pipefail; curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- 2ping)`，把檔案放到 `/opt/azure-network-measurement` 並安裝 2ping。 |
+| Docker | 映像發布後，在客戶端執行 `docker run --rm -it --network host ghcr.io/pichuang/anm-2ping --count 5 203.0.113.10`，向已啟動的伺服器送出 5 次探測。 |
 | 離線安裝 | 在有網路且裝有 Podman 或 Docker 的主機執行 `./install.sh bundle 2ping --ubuntu 24.04 --arch amd64`，把 `dist/anm-2ping-ubuntu24.04-amd64.tar.gz` 複製到目標主機的目前資料夾，再執行 `mkdir -p anm-2ping-offline && tar -xzf anm-2ping-ubuntu24.04-amd64.tar.gz -C anm-2ping-offline && cd anm-2ping-offline && sudo ./install.sh 2ping --offline`。打包時請選與目標相同的 Ubuntu 版本和架構。 |
 
-遠端安裝若要固定版本，把以下的 `ref` 換成要使用的 Git 標籤，讓腳本與 repo 封存檔使用同一個版本。
-
-```bash
-ref=main
-curl -fsSL "https://raw.githubusercontent.com/pichuang/azure-network-measurement/$ref/install.sh" | sudo ANM_REF="$ref" bash -s -- 2ping
-```
+要固定遠端版本或先檢查再執行，見[遠端安裝說明](../README.md#curl--bash-遠端安裝)；把工具名稱 `iperf3` 改為 `2ping`。先檢查時也請查閱 `2ping/install.sh`。
 
 ## 常駐服務
 
-在伺服器的 repo 根目錄執行 `sudo ./install.sh 2ping --service`，會安裝本 repo 的 `2ping.service`、立即啟動並設定開機自動啟動。離線包可用 `sudo ./install.sh 2ping --offline --service`。服務監聽 `15998/udp`。
+在伺服器的儲存庫根目錄執行 `sudo ./install.sh 2ping --service`，會安裝 `2ping.service`、立即啟動並設定開機自動啟動。離線包可用 `sudo ./install.sh 2ping --offline --service`。服務監聽 `15998/udp`。
 
-Ubuntu 套件也提供同名服務，可能已自動啟動。若它原先就在執行，安裝本 repo 的服務後，執行 `sudo systemctl restart 2ping.service` 以套用新設定。
+Ubuntu 套件也提供同名服務，可能已自動啟動。若安裝器新增或更新本儲存庫的服務設定，它會重新啟動服務以套用設定。
 
 | 動作 | 指令 | 用途 |
 | --- | --- | --- |

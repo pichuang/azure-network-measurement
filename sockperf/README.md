@@ -20,7 +20,7 @@
 sockperf server --tcp --port 11111
 ```
 
-在客戶端的 repo 根目錄執行下列指令。把 `TARGET` 換成伺服器位址。
+在客戶端的儲存庫根目錄執行下列指令。把 `TARGET` 換成伺服器位址。
 
 ```bash
 TARGET=203.0.113.10 ./sockperf/run.sh ping-pong
@@ -30,7 +30,7 @@ TARGET=203.0.113.10 ./sockperf/run.sh ping-pong
 
 ## 常用範例
 
-以下指令都在客戶端的 repo 根目錄執行。
+以下指令都在客戶端的儲存庫根目錄執行。
 
 | 我想… | 指令 | 白話說明 |
 | --- | --- | --- |
@@ -66,21 +66,16 @@ Ubuntu 直接安裝與遠端安裝支援 22.04 和 24.04，兩端都需要安裝
 
 | 方式 | 指令與用途 |
 | --- | --- |
-| Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh sockperf`；伺服器要安裝並啟動常駐服務時，改用 `sudo ./install.sh sockperf --service`。 |
-| 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- sockperf`，把 repo 安裝檔放到 `/opt/azure-network-measurement` 並安裝 sockperf。 |
-| Docker | 在客戶端執行 `docker run --rm -it --network host ghcr.io/pichuang/anm-sockperf ping-pong --tcp --ip 203.0.113.10 --full-rtt`，量測到已啟動的伺服器的 TCP 來回延遲。 |
+| Ubuntu 直接安裝 | 在儲存庫根目錄執行 `sudo ./install.sh sockperf`；伺服器要安裝並啟動常駐服務時，改用 `sudo ./install.sh sockperf --service`。 |
+| 遠端安裝 | 新版安裝器發布後，在 Bash 執行 `(set -o pipefail; curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- sockperf)`，把檔案放到 `/opt/azure-network-measurement` 並安裝 sockperf。 |
+| Docker | 映像發布後，在客戶端執行 `docker run --rm -it --network host ghcr.io/pichuang/anm-sockperf ping-pong --tcp --ip 203.0.113.10 --full-rtt`，量測到已啟動的伺服器的 TCP 來回延遲。 |
 | 離線安裝 | 在有網路且裝有 Podman 或 Docker 的主機執行 `./install.sh bundle sockperf --ubuntu 24.04 --arch amd64`，把 `dist/anm-sockperf-ubuntu24.04-amd64.tar.gz` 複製到目標主機的目前資料夾，再執行 `mkdir -p anm-sockperf-offline && tar -xzf anm-sockperf-ubuntu24.04-amd64.tar.gz -C anm-sockperf-offline && cd anm-sockperf-offline && sudo ./install.sh sockperf --offline`。打包時請選與目標相同的 Ubuntu 版本和架構。 |
 
-遠端安裝若要固定版本，把以下的 `ref` 換成要使用的 Git 標籤，讓腳本與 repo 封存檔使用同一個版本。
-
-```bash
-ref=main
-curl -fsSL "https://raw.githubusercontent.com/pichuang/azure-network-measurement/$ref/install.sh" | sudo ANM_REF="$ref" bash -s -- sockperf
-```
+要固定遠端版本或先檢查再執行，見[遠端安裝說明](../README.md#curl--bash-遠端安裝)；把工具名稱 `iperf3` 改為 `sockperf`。先檢查時也請查閱 `sockperf/install.sh`。
 
 ## 常駐服務
 
-在伺服器的 repo 根目錄執行 `sudo ./install.sh sockperf --service`，會安裝 `sockperf.service`、立即啟動並設定開機自動啟動。離線包可用 `sudo ./install.sh sockperf --offline --service`。服務監聽 `11111/tcp`。
+在伺服器的儲存庫根目錄執行 `sudo ./install.sh sockperf --service`，會安裝 `sockperf.service`、立即啟動並設定開機自動啟動。離線包可用 `sudo ./install.sh sockperf --offline --service`。服務監聽 `11111/tcp`。
 
 | 動作 | 指令 | 用途 |
 | --- | --- | --- |

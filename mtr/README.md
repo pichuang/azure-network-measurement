@@ -12,7 +12,7 @@
 
 ## 30 秒上手
 
-在量測來源主機[安裝 mtr](#安裝方式)，從 repo 根目錄執行。把 `TARGET` 換成你可量測的目標。
+在量測來源主機[安裝 mtr](#安裝方式)，從儲存庫根目錄執行。把 `TARGET` 換成你可量測的目標。
 
 ```bash
 TARGET=203.0.113.10
@@ -24,7 +24,7 @@ TARGET="$TARGET" COUNT="$COUNT" ./mtr/run.sh report
 
 ## 常用範例
 
-以下指令都在量測來源主機的 repo 根目錄執行。把範例位址換成你的目標。
+以下指令都在量測來源主機的儲存庫根目錄執行。把範例位址換成你的目標。
 
 | 我想… | 指令 | 白話說明 |
 | --- | --- | --- |
@@ -59,10 +59,12 @@ HOST: probe            Loss%  Snt Drop  Rcv    Last  Best   Avg  Wrst   StDev Gm
 
 | 方式 | 指令與用途 |
 | --- | --- |
-| Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh mtr`。 |
-| 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- mtr`；repo 會放在 `/opt/azure-network-measurement`。 |
-| Docker | 在量測來源執行 `docker run --rm -it --network host -e TARGET=203.0.113.10 ghcr.io/pichuang/anm-mtr interactive`。需要 `NET_RAW`（Docker 預設提供）；Podman 使用 `podman run --rm -it --network host --cap-add NET_RAW -e TARGET=203.0.113.10 ghcr.io/pichuang/anm-mtr interactive`。 |
+| Ubuntu 直接安裝 | 在儲存庫根目錄執行 `sudo ./install.sh mtr`，安裝提供 mtr 指令的 `mtr-tiny` 套件。 |
+| 遠端安裝 | 新版安裝器發布後，在 Bash 執行 `(set -o pipefail; curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- mtr)`，把檔案放到 `/opt/azure-network-measurement` 並安裝 mtr。 |
+| Docker | 映像發布後，在量測來源執行 `docker run --rm -it --network host -e TARGET=203.0.113.10 ghcr.io/pichuang/anm-mtr interactive`，即時查看每一跳的統計。需要 `NET_RAW`（Docker 預設提供）；Podman 使用 `podman run --rm -it --network host --cap-add NET_RAW -e TARGET=203.0.113.10 ghcr.io/pichuang/anm-mtr interactive`。 |
 | 離線安裝 | 在有網路且裝有 Podman 或 Docker 的主機執行 `./install.sh bundle mtr --ubuntu 24.04`。選擇與目標相同的 Ubuntu 版本和架構；把 `dist/` 中產生的離線包複製到目標主機，解開後執行 `sudo ./install.sh mtr --offline`。 |
+
+要固定遠端版本或先檢查再執行，見[遠端安裝說明](../README.md#curl--bash-遠端安裝)；把工具名稱 `iperf3` 改為 `mtr`。先檢查時也請查閱 `mtr/install.sh`。
 
 ## 常駐服務
 

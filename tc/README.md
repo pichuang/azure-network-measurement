@@ -14,7 +14,7 @@
 
 ## 30 秒上手
 
-在隔離的 Linux 測試主機[安裝 tc](#安裝方式)，從 repo 根目錄執行。以下只對測試主機的 loopback 介面 `lo` 加入 100 毫秒延遲，確認後立即復原。
+在隔離的 Linux 測試主機[安裝 tc](#安裝方式)，從儲存庫根目錄執行。以下只對測試主機的本機迴路介面 `lo` 加入 100 毫秒延遲，確認後立即復原。
 
 ```bash
 DEV=lo
@@ -39,6 +39,7 @@ sudo DEV="$DEV" ./tc/run.sh show
 | 模擬封包損毀 | `sudo DEV=lo CORRUPT=0.1% ./tc/run.sh corrupt` | 隨機改動約 0.1% 的送出封包內容；用 `sudo DEV=lo ./tc/run.sh clear` 復原。 |
 | 模擬重複封包 | `sudo DEV=lo DUPLICATE=1% ./tc/run.sh duplicate` | 約 1% 的送出封包會多送一份；用 `sudo DEV=lo ./tc/run.sh clear` 復原。 |
 | 查看或清除規則 | `sudo DEV=lo ./tc/run.sh show`／`sudo DEV=lo ./tc/run.sh clear` | `show` 不變更設定；`clear` 只移除本工具加入的 `netem` 根規則，完成後可再執行 `show` 確認。 |
+| 查詢可調參數 | `./tc/run.sh --help` | 顯示模式與環境變數的預設值，不更動任何網路規則。 |
 
 ## 看懂輸出
 
@@ -62,10 +63,12 @@ qdisc netem a11: root refcnt 2 limit 1000 delay 100ms
 
 | 方式 | 指令與用途 |
 | --- | --- |
-| Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh tc`，只安裝 `iproute2`。 |
-| 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- tc`；repo 會放在 `/opt/azure-network-measurement`。 |
-| Docker | 在隔離的 Linux 主機執行 `docker run --rm --network host --cap-add NET_ADMIN -e DEV=lo ghcr.io/pichuang/anm-tc show`，查看主機 `lo` 的規則。使用 Podman 時改用 `sudo podman run`，並保留 `--network host` 與 `--cap-add NET_ADMIN`。變更規則會影響主機網路；只測容器自己的介面時，省略 `--network host`。 |
+| Ubuntu 直接安裝 | 在儲存庫根目錄執行 `sudo ./install.sh tc`，安裝提供 tc 指令的 `iproute2` 套件。 |
+| 遠端安裝 | 新版安裝器發布後，在 Bash 執行 `(set -o pipefail; curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- tc)`，把檔案放到 `/opt/azure-network-measurement` 並安裝 tc。 |
+| Docker | 映像發布後，在隔離的 Linux 主機執行 `docker run --rm --network host --cap-add NET_ADMIN -e DEV=lo ghcr.io/pichuang/anm-tc show`，查看主機 `lo` 的規則。使用 Podman 時改用 `sudo podman run`，並保留 `--network host` 與 `--cap-add NET_ADMIN`。變更規則會影響主機網路；只測容器自己的介面時，省略 `--network host`。 |
 | 離線安裝 | 在有網路且裝有 Podman 或 Docker 的主機執行 `./install.sh bundle tc --ubuntu 24.04`。選擇與目標相同的 Ubuntu 版本和架構；把 `dist/` 中產生的離線包複製到目標主機，解開後執行 `sudo ./install.sh tc --offline`。 |
+
+要固定遠端版本或先檢查再執行，見[遠端安裝說明](../README.md#curl--bash-遠端安裝)；把工具名稱 `iperf3` 改為 `tc`。先檢查時也請查閱 `tc/install.sh`。
 
 ## 常駐服務
 

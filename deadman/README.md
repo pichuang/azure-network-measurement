@@ -12,14 +12,14 @@
 
 ## 30 秒上手
 
-在測試來源主機[安裝 deadman](#安裝方式)，備妥支援 curses 的互動式終端。複製並編輯範例設定，移除不用的探測列，把位址換成獲准量測的目標。
+在測試來源主機[安裝 deadman](#安裝方式)，並開啟支援 curses 的互動式終端。在儲存庫根目錄複製範例設定；已有同名檔案時，`cp -i` 會先詢問是否覆寫。
 
 ```bash
 CONFIG=./deadman-local.conf
 cp -i deadman/azure.conf "$CONFIG"
 ```
 
-存檔後，在 repo 根目錄執行下列指令。範例含 TCP 探測，需使用 `sudo`。
+開啟 `deadman-local.conf`，移除不用的探測列，把位址換成獲准量測的目標。存檔後執行下列指令。範例含 TCP 探測，需使用 `sudo`。
 
 ```bash
 CONFIG=./deadman-local.conf
@@ -32,10 +32,13 @@ sudo CONFIG="$CONFIG" ./deadman/run.sh
 
 | 我想… | 指令 | 白話說明 |
 | --- | --- | --- |
-| 使用自己的 ICMP 設定 | `CONFIG=./deadman-icmp.conf ./deadman/run.sh` | 從來源主機持續送出 ICMP 探測；設定檔不含 TCP 列時，通常不需 `sudo`。 |
+| 只用 ICMP 探測 | `CONFIG=./deadman-local.conf ./deadman/run.sh` | 先從設定檔移除 TCP 列，再從來源主機持續送出 ICMP 探測，通常不需 `sudo`。 |
 | 同時追蹤多個 ICMP 或 TCP 目標 | `sudo CONFIG=./deadman-local.conf ASYNC=1 ./deadman/run.sh` | 啟用上游非同步模式，讓較慢的 ICMP 探測不必阻塞其他 ICMP 目標。 |
 | 保存量測記錄 | `sudo CONFIG=./deadman-local.conf LOG_DIR=./deadman-logs ./deadman/run.sh` | 在指定資料夾以目標名稱分檔記錄時間、最新與平均往返時間，以及探測次數。 |
+| 調整圖表和箭頭 | `sudo CONFIG=./deadman-local.conf SCALE=20 ASYNC=1 BLINK_ARROW=1 ./deadman/run.sh` | 讓圖表每格代表 20 毫秒，並在非同步模式下顯示閃爍的探測箭頭。 |
 | 查詢參數 | `./deadman/run.sh --help` | 查看 `CONFIG`、圖表刻度 `SCALE`、非同步參數與記錄資料夾的用法。 |
+
+### 設定檔欄位
 
 [`azure.conf`](azure.conf) 每列用空白分隔；`CONFIG` 未設定時會讀取這個檔案。
 
@@ -72,10 +75,12 @@ tcp-443         10.0.0.20        20%   12   11   10  ▂X▂X
 
 | 方式 | 指令與用途 |
 | --- | --- |
-| Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh deadman`。固定版本的原始碼在 `/opt/anm-deadman`，執行入口是 `/usr/local/bin/deadman`。 |
-| 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- deadman`；repo 會放在 `/opt/azure-network-measurement`。 |
-| Docker | 備妥上方的 `deadman-local.conf` 後，執行 `docker run --rm -it --network host --cap-add NET_RAW -e CONFIG=/probe.conf -v "$PWD/deadman-local.conf:/probe.conf:ro" ghcr.io/pichuang/anm-deadman`。使用 Podman 時改用 `podman run`，並保留 `--cap-add NET_RAW`。 |
+| Ubuntu 直接安裝 | 在儲存庫根目錄執行 `sudo ./install.sh deadman`。固定版本的原始碼在 `/opt/anm-deadman`，執行入口是 `/usr/local/bin/deadman`。 |
+| 遠端安裝 | 新版安裝器發布後，在 Bash 執行 `(set -o pipefail; curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- deadman)`，把檔案放到 `/opt/azure-network-measurement` 並安裝 deadman。 |
+| Docker | 映像發布後，在儲存庫根目錄執行 `docker run --rm -it --network host --cap-add NET_RAW -e CONFIG=/probe.conf -v "$PWD/deadman-local.conf:/probe.conf:ro" ghcr.io/pichuang/anm-deadman`，唯讀掛載你準備的設定檔並開始探測。使用 Podman 時改用 `podman run`，並保留 `--cap-add NET_RAW`。 |
 | 離線安裝 | 在有網路且裝有 `curl`、`sha256sum` 及 Podman 或 Docker 的主機執行 `./install.sh bundle deadman --ubuntu 24.04`。選擇與目標相同的 Ubuntu 版本和架構；把 `dist/` 中產生的離線包複製到目標主機，解開後執行 `sudo ./install.sh deadman --offline`。安裝只讀取包內的原始碼與 APT 套件，不需 `pip`。 |
+
+要固定遠端版本或先檢查再執行，見[遠端安裝說明](../README.md#curl--bash-遠端安裝)；把工具名稱 `iperf3` 改為 `deadman`。先檢查時也請查閱 `deadman/install.sh`。
 
 ## 常駐服務
 
