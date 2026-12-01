@@ -1,0 +1,12 @@
+[Unit]
+Description=Sockperf server
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/sockperf server --tcp --port 11111
+DynamicUser=yes
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target
