@@ -5,8 +5,12 @@ After=network.target
 [Service]
 ExecStart=/usr/bin/iperf3 -s -p 5201
 DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
 Restart=on-failure
-RestartSec=2s
+RestartSec=5s
 
 [Install]
 WantedBy=multi-user.target

@@ -37,6 +37,8 @@ anm_install() {
 }
 
 anm_service() {
+    local changed=0
+    cmp -s -- probe-target/tools/scanlog/scanlog.service /etc/systemd/system/scanlog.service || changed=1
     bash probe-target/tools/scanlog/install || die '無法安裝 scanlog。'
     if [[ ! -d /run/systemd/system ]]; then
         warn '未執行 systemd，已安裝 scanlog 單元但未啟動。'
@@ -54,7 +56,8 @@ anm_service() {
         warn '請先在 /etc/default/scanlog 設定 SCANLOG_IFACE 與 SCANLOG_HOST，再重跑 --service。'
         return
     fi
-    systemctl enable --now scanlog.service scanlog-prune.timer || die '無法啟用 scanlog 服務及清理計時器。'
+    start_systemd_unit scanlog.service "$changed"
+    systemctl enable --now scanlog-prune.timer || die '無法啟用 scanlog 清理計時器。'
 }
 
 anm_bundle_extra() { :; }

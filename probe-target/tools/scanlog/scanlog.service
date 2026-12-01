@@ -13,10 +13,12 @@ UMask=0027
 NoNewPrivileges=yes
 ProtectSystem=strict
 ReadWritePaths=/var/log/scanlog
+ProtectHome=yes
+PrivateTmp=yes
 AmbientCapabilities=CAP_NET_RAW
 CapabilityBoundingSet=CAP_NET_RAW
-Restart=always
-RestartSec=5
+Restart=on-failure
+RestartSec=5s
 Nice=10
 
 [Install]

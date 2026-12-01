@@ -69,11 +69,19 @@ offline_install() (
 )
 
 install_systemd_unit() {
-    local source_file=$1 unit=$2 destination=/etc/systemd/system/$2
-    local -a start=(enable --now)
+    local source_file=$1 unit=$2 destination=/etc/systemd/system/$2 changed=0
     if ! cmp -s -- "$source_file" "$destination"; then
         install -m 0644 -- "$source_file" "$destination" || die "無法複製 $unit。"
         systemctl daemon-reload || die "無法重新載入 systemd 設定。"
+        changed=1
+    fi
+    start_systemd_unit "$unit" "$changed"
+}
+
+start_systemd_unit() {
+    local unit=$1 changed=$2
+    local -a start=(enable --now)
+    if [[ $changed == 1 ]]; then
         systemctl enable "$unit" || die "無法啟用 $unit。"
         start=(restart)
     fi

@@ -6,24 +6,12 @@ After=network-online.target
 [Service]
 ExecStart=/usr/bin/2ping --listen --quiet --port 15998
 DynamicUser=yes
-Restart=on-failure
-RestartSec=2s
-DevicePolicy=closed
-LockPersonality=yes
 NoNewPrivileges=yes
-PrivateDevices=yes
-PrivateTmp=yes
-PrivateUsers=yes
-ProtectControlGroups=yes
-ProtectHome=yes
-ProtectKernelLogs=yes
-ProtectKernelModules=yes
-ProtectKernelTunables=yes
 ProtectSystem=strict
-RestrictAddressFamilies=AF_NETLINK AF_INET AF_INET6 AF_UNIX
-RestrictNamespaces=yes
-RestrictRealtime=yes
-RestrictSUIDSGID=yes
+ProtectHome=yes
+PrivateTmp=yes
+Restart=on-failure
+RestartSec=5s
 
 [Install]
 WantedBy=multi-user.target
