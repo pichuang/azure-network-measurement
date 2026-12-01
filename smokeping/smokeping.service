@@ -1,0 +1,14 @@
+[Unit]
+Description=SmokePing 網路延遲監測
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=@ANM_TOOL_DIR@
+ExecStart=/usr/bin/docker compose -f compose.yaml up -d --pull never
+ExecStop=/usr/bin/docker compose -f compose.yaml down
+
+[Install]
+WantedBy=multi-user.target
