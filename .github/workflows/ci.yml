@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ShellCheck
+        run: |
+          version=v0.11.0
+          archive="$RUNNER_TEMP/shellcheck.tar.xz"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/koalaman/shellcheck/releases/download/$version/shellcheck-$version.linux.x86_64.tar.xz"
+          printf '%s  %s\n' 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198 "$archive" |
+            sha256sum --check
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          printf '%s\n' "$RUNNER_TEMP/shellcheck-$version" >> "$GITHUB_PATH"
+      - name: Check shell scripts
+        run: |
+          scripts=()
+          while IFS= read -r -d '' file; do
+            if [[ $file == *.sh ]] || { IFS= read -r first < "$file" && [[ $first == '#!'*bash* ]]; }; then
+              scripts+=("$file")
+            fi
+          done < <(git ls-files -z)
+          shellcheck -x "${scripts[@]}"
+          for script in "${scripts[@]}"; do
+            bash -n "$script"
+          done
+
+  probe-target-tests:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        timezone: [UTC, Asia/Taipei]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: |
+          sudo apt-get -o APT::Update::Error-Mode=any update
+          sudo apt-get install -y gawk tcpdump
+      - name: Run probe-target tests
+        env:
+          TZ: ${{ matrix.timezone }}
+        run: sudo env TZ="$TZ" ./probe-target/tools/tests/run.sh
+
+  install-matrix:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ['22.04', '24.04']
+        tool: ['2ping', asn, deadman, iperf3, mtr, sockperf, tc, probe-target]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install twice and check usage
+        env:
+          UBUNTU: ${{ matrix.ubuntu }}
+          TOOL: ${{ matrix.tool }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src "ubuntu:$UBUNTU" bash -euc '
+            ./install.sh "$1"
+            ./install.sh "$1"
+            "./$1/run.sh" --help
+          ' -- "$TOOL"
+
+  offline:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ['22.04', '24.04']
+        tool: ['2ping', asn, deadman, iperf3, mtr, sockperf, tc, probe-target]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bundle and install without network
+        env:
+          UBUNTU: ${{ matrix.ubuntu }}
+          TOOL: ${{ matrix.tool }}
+        run: |
+          bundle_dir="$RUNNER_TEMP/anm-bundle"
+          unpack="$RUNNER_TEMP/anm-offline"
+          mkdir -p "$bundle_dir" "$unpack"
+          # Use rootful Podman if the runner has Podman, avoiding unprivileged user namespace restrictions.
+          sudo ./install.sh bundle "$TOOL" --ubuntu "$UBUNTU" --arch amd64 --out "$bundle_dir"
+          tar -xzf "$bundle_dir/anm-$TOOL-ubuntu$UBUNTU-amd64.tar.gz" -C "$unpack"
+          docker run --rm --network none -v "$unpack:/src:ro" -w /src \
+            "ubuntu:$UBUNTU" ./install.sh "$TOOL" --offline
+
+  tc-netem:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the netem kernel module available
+        run: |
+          if ! sudo modprobe sch_netem; then
+            sudo apt-get -o APT::Update::Error-Mode=any update
+            sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+            sudo modprobe sch_netem
+          fi
+      - name: Apply, inspect and clear a delay
+        run: |
+          docker build -f tc/Dockerfile -t anm-tc:ci .
+          docker run --rm --network none --cap-add NET_ADMIN -e DEV=lo -e LATENCY=50ms \
+            --entrypoint bash anm-tc:ci -euc '
+              ./tc/run.sh delay
+              rules=$(./tc/run.sh show)
+              printf "%s\n" "$rules"
+              [[ $rules == "qdisc netem a11: root "* && $rules == *"delay 50ms"* ]]
+              ./tc/run.sh clear
+              rules=$(./tc/run.sh show)
+              printf "%s\n" "$rules"
+              [[ $rules != *"netem a11:"* ]]
+            '
+
+  docker-build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: ['2ping', asn, deadman, iperf3, mtr, sockperf, tc, probe-target]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and check the image entrypoint
+        env:
+          TOOL: ${{ matrix.tool }}
+        run: |
+          docker build -f "$TOOL/Dockerfile" -t "anm-$TOOL:ci" .
+          docker run --rm "anm-$TOOL:ci" --help
+          if [[ $TOOL == probe-target ]]; then
+            docker run --rm anm-probe-target:ci ipwatch --help
+            docker run --rm anm-probe-target:ci scanreport --help
+          fi
+
+  compose-config:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose files
+        run: |
+          docker compose -f smokeping/compose.yaml config --quiet
+          tmp=$(mktemp -d "$RUNNER_TEMP/anm-compose.XXXXXXXX")
+          cp ifconfig-io/compose.yaml "$tmp/compose.yaml"
+          cp ifconfig-io/.env.example "$tmp/.env"
+          docker compose --env-file "$tmp/.env" -f "$tmp/compose.yaml" config --quiet
