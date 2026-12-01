@@ -1,139 +1,80 @@
 # tc
 
-## Set the interface and target
+## 一句話
 
-Run these examples on a Linux test host. Set `DEV` to your own network interface and `TARGET` to your own ping target, or keep the public DNS address for this example. Each `netem` command changes outbound traffic on `DEV`.
+用 `tc netem` 在指定的 Linux 介面模擬送出封包的延遲、掉包、損毀或重複。
 
-```bash
-DEV=eth0
-TARGET=8.8.8.8
-```
+## 什麼時候用
 
-## Remove the root qdisc
+- 想確認應用程式在高延遲或延遲起伏的網路下，是否會逾時。
+- 想觀察掉包、封包內容損毀或重複時，應用程式如何重試或處理。
 
-This command deletes only the root qdisc on `DEV` and its attached rules. It doesn't change other interfaces. Remove the test qdisc before trying another example.
+> [!WARNING]
+> 規則會影響整台主機經該介面送出的流量，而非只影響單一程式。請用隔離測試環境及本機主控台，**不要在遠端 SSH 使用的介面上設定**。
 
-```bash
-sudo tc qdisc del dev "$DEV" root
-```
+## 30 秒上手
 
-## Show the qdisc
+在隔離的 Linux 測試主機[安裝 tc](#安裝方式)，從 repo 根目錄執行。以下只對測試主機的 loopback 介面 `lo` 加入 100 毫秒延遲，確認後立即復原。
 
 ```bash
-tc qdisc show dev "$DEV"
+DEV=lo
+LATENCY=100ms
+sudo DEV="$DEV" LATENCY="$LATENCY" ./tc/run.sh delay
+sudo DEV="$DEV" ./tc/run.sh show
+sudo DEV="$DEV" ./tc/run.sh clear
+sudo DEV="$DEV" ./tc/run.sh show
 ```
 
-## Common command
+第一次 `show` 會列出 `netem` 和 `delay`；第二次不應再看到本腳本加入的 `netem` 規則。
 
-```bash
-LATENCY="100ms"
-sudo tc qdisc add dev "$DEV" root netem delay "$LATENCY" 5ms 10%
-```
+## 常用範例
 
-## Delay
+`DEV` 預設是 `eth0`，不會自動偵測。下表使用隔離測試環境的 `lo`；更換介面時，加入規則與復原須使用相同的 `DEV`。
 
-### Add 100 ms of delay
+| 我想… | 指令 | 白話說明 |
+| --- | --- | --- |
+| 增加延遲 | `sudo DEV=lo LATENCY=100ms ./tc/run.sh delay` | 封包約晚 100 毫秒送出；用 `sudo DEV=lo ./tc/run.sh clear` 復原。 |
+| 增加延遲並讓它起伏 | `sudo DEV=lo LATENCY=100ms JITTER=10ms CORRELATION=10% ./tc/run.sh delay` | 延遲以 100 毫秒為基準，加入 10 毫秒變動量及 10% 關聯比例；用 `sudo DEV=lo ./tc/run.sh clear` 復原。 |
+| 模擬掉包 | `sudo DEV=lo LOSS=0.1% ./tc/run.sh loss` | 隨機丟棄約 0.1% 的送出封包，可加 `CORRELATION=10%` 模擬連續掉包；用 `sudo DEV=lo ./tc/run.sh clear` 復原。 |
+| 模擬封包損毀 | `sudo DEV=lo CORRUPT=0.1% ./tc/run.sh corrupt` | 隨機改動約 0.1% 的送出封包內容；用 `sudo DEV=lo ./tc/run.sh clear` 復原。 |
+| 模擬重複封包 | `sudo DEV=lo DUPLICATE=1% ./tc/run.sh duplicate` | 約 1% 的送出封包會多送一份；用 `sudo DEV=lo ./tc/run.sh clear` 復原。 |
+| 查看或清除規則 | `sudo DEV=lo ./tc/run.sh show`／`sudo DEV=lo ./tc/run.sh clear` | `show` 不變更設定；`clear` 只移除本工具加入的 `netem` 根規則，完成後可再執行 `show` 確認。 |
 
-Measure the baseline before you add the rule:
+## 看懂輸出
 
-```bash
-ping -c 4 "$TARGET"
-```
-
-Example output:
+下列是 `show` 看見延遲規則的示意輸出：
 
 ```text
-PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.
-64 bytes from 8.8.8.8: icmp_seq=1 ttl=54 time=33.5 ms
-64 bytes from 8.8.8.8: icmp_seq=2 ttl=54 time=30.3 ms
-64 bytes from 8.8.8.8: icmp_seq=3 ttl=54 time=30.2 ms
-64 bytes from 8.8.8.8: icmp_seq=4 ttl=54 time=31.0 ms
-
---- 8.8.8.8 ping statistics ---
-4 packets transmitted, 4 received, 0% packet loss, time 3000ms
-rtt min/avg/max/mdev = 30.155/31.228/33.528/1.363 ms
+執行： tc qdisc show dev lo
+qdisc netem a11: root refcnt 2 limit 1000 delay 100ms
 ```
 
-Add the rule and measure again:
+| 欄位 | 怎麼看 |
+| --- | --- |
+| `執行` | 腳本即將執行的 `tc` 指令；先確認 `dev` 後的介面名稱。 |
+| `qdisc netem`／`a11:`／`root` | 介面以 `netem` 排程送出封包。`a11:` 是本腳本使用的識別碼，`root` 表示規則位於介面的根排程。 |
+| `refcnt`／`limit` | 核心引用次數／排程佇列最多可容納的封包數。 |
+| `delay` | 規則設定的延遲；此處是 100 毫秒。其他模式會列出掉包、損毀或重複比例。 |
 
-```bash
-sudo tc qdisc add dev "$DEV" root netem delay 100ms
-ping -c 4 "$TARGET"
-```
+## 安裝方式
 
-Example output:
+在要模擬網路異常的 Linux 測試主機安裝。Ubuntu 安裝支援 22.04 與 24.04。
 
-```text
-PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.
-64 bytes from 8.8.8.8: icmp_seq=1 ttl=54 time=130 ms
-64 bytes from 8.8.8.8: icmp_seq=2 ttl=54 time=130 ms
-64 bytes from 8.8.8.8: icmp_seq=3 ttl=54 time=136 ms
-64 bytes from 8.8.8.8: icmp_seq=4 ttl=54 time=130 ms
+| 方式 | 指令與用途 |
+| --- | --- |
+| Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh tc`，只安裝 `iproute2`。 |
+| 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- tc`；repo 會放在 `/opt/azure-network-measurement`。 |
+| Docker | 預計可用 `docker run --rm --network host --cap-add NET_ADMIN ghcr.io/pichuang/anm-tc qdisc show dev lo`。需要 `--network host --cap-add NET_ADMIN`；容器變更的規則會影響 Linux 主機網路。M3 發布映像前尚未可用。 |
+| 離線安裝 | 在有網路且裝有 Podman 或 Docker 的主機執行 `./install.sh bundle tc --ubuntu 24.04`。選擇與目標相同的 Ubuntu 版本和架構；把 `dist/` 中產生的離線包複製到目標主機，解開後執行 `sudo ./install.sh tc --offline`。 |
 
---- 8.8.8.8 ping statistics ---
-4 packets transmitted, 4 received, 0% packet loss, time 3003ms
-rtt min/avg/max/mdev = 130.136/131.612/135.942/2.500 ms
-```
+## 常駐服務
 
-Remove the rule and verify that the latency returns to the baseline:
+不適用。`tc` 規則是暫態的核心設定，不需要常駐程式，重開機後即失效。
 
-```bash
-sudo tc qdisc del dev "$DEV" root
-ping -c 4 "$TARGET"
-```
+## 常見問題
 
-Example output:
+**執行時顯示權限不足或不支援 `netem`？** 一律使用 `sudo`。在容器還需要 `NET_ADMIN`，且 Linux 主機核心必須支援 `sch_netem`。
 
-```text
-PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.
-64 bytes from 8.8.8.8: icmp_seq=1 ttl=54 time=30.1 ms
-64 bytes from 8.8.8.8: icmp_seq=2 ttl=54 time=30.1 ms
-64 bytes from 8.8.8.8: icmp_seq=3 ttl=54 time=35.0 ms
-64 bytes from 8.8.8.8: icmp_seq=4 ttl=54 time=30.2 ms
+**新增時顯示規則已存在？** 先用 `sudo DEV=lo ./tc/run.sh show` 檢查。若已有本工具的 `a11:` 規則，先 `clear` 再加入下一種效果。腳本不會覆寫或清除其他自訂的根規則。
 
---- 8.8.8.8 ping statistics ---
-4 packets transmitted, 4 received, 0% packet loss, time 3004ms
-rtt min/avg/max/mdev = 30.096/31.351/35.044/2.132 ms
-```
-
-![](tc-100ms.png)
-
-### Add 100 ms of delay with 10 ms of variation
-
-```bash
-sudo tc qdisc add dev "$DEV" root netem delay 100ms 10ms
-```
-
-### Add variation with 10% correlation
-
-```bash
-sudo tc qdisc add dev "$DEV" root netem delay 100ms 10ms 10%
-```
-
-## Packet loss
-
-### Drop 0.1% of packets
-
-```bash
-sudo tc qdisc add dev "$DEV" root netem loss 0.1%
-```
-
-### Drop 0.1% of packets with 10% correlation
-
-```bash
-sudo tc qdisc add dev "$DEV" root netem loss 0.1% 10%
-```
-
-## Packet duplication and corruption
-
-### Duplicate 1% of packets
-
-```bash
-sudo tc qdisc add dev "$DEV" root netem duplicate 1%
-```
-
-### Corrupt 0.1% of packets（封包損毀）
-
-```bash
-sudo tc qdisc add dev "$DEV" root netem corrupt 0.1%
-```
+**為什麼連線變慢、不只一個服務受影響？** `netem` 不依防火牆連接埠篩選流量，會作用於整個介面的送出方向。回到本機主控台，用同一介面執行 `clear`。
