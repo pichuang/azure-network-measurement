@@ -17,8 +17,9 @@ fail() { echo "錯誤：$*" >&2; exit 1; }
 for octet in "${BASH_REMATCH[@]:1}"; do
     (( 10#$octet <= 255 )) || fail "SCANLOG_HOST 必須是本機 IPv4 位址"
 done
-[[ $maxday =~ ^[0-9]{1,15}$ ]] && (( 10#$maxday > 0 )) ||
+if [[ ! $maxday =~ ^[0-9]{1,15}$ ]] || (( 10#$maxday == 0 )); then
     fail "SCANLOG_MAXDAY 必須為正整數（最多 15 位數）"
+fi
 
 out_abs=$(realpath -ms -- "$out")
 out_resolved=$(realpath -m -- "$out")
@@ -55,6 +56,7 @@ filter="$filter and not (src net 169.254.0.0/16 and tcp port 179) and not (udp a
 exec {capture_fd}< <(exec tcpdump -p -l -nn -tt -i "$iface" "$filter")
 capture_pid=$!
 parser_pid=
+# shellcheck disable=SC2329 # Invoked by the EXIT trap.
 cleanup() {
     if [[ -n $parser_pid ]]; then
         kill -TERM "$parser_pid" 2>/dev/null || :

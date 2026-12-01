@@ -70,11 +70,10 @@ curl -fsSL "https://raw.githubusercontent.com/pichuang/azure-network-measurement
 
 遠端安裝會替換舊目錄。升級前請先備份 `.env`。
 
-離線打包：在可連網、可操作 Docker 的主機上，從沒有 `.env` 的乾淨 checkout 根目錄執行。`ubuntu` 要與目標伺服器相同。第一條指令拉取並封存固定版本映像，第二條把映像和 APT 套件打包。
+離線打包：在可連網、裝有 Docker 或 Podman 及 Compose 的主機上，從沒有 `.env` 的乾淨 checkout 根目錄執行。`ubuntu` 要與目標伺服器相同。打包指令會下載固定版本的 amd64 映像和 APT 套件。
 
 ```bash
 ubuntu=24.04
-./ifconfig-io/prepare-bundle.sh
 ./install.sh bundle ifconfig-io --ubuntu "$ubuntu" --arch amd64
 ```
 

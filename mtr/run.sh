@@ -54,5 +54,6 @@ scratch=$(mktemp report/.mtr.XXXXXXXX) || die "無法建立暫存報告。"
 trap 'rm -f -- "$scratch"' EXIT
 mtr "${args[@]}" -- "$TARGET" > "$scratch" ||
     die "mtr 量測失敗；請確認目標、探測權限與防火牆設定。"
+chmod 0644 -- "$scratch" || die "無法設定報告權限：$report"
 mv -- "$scratch" "$report" || die "無法儲存報告：$report"
 printf '已儲存報告：%s\n' "$report"

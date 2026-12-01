@@ -74,4 +74,4 @@ HOST: probe            Loss%  Snt Drop  Rcv    Last  Best   Avg  Wrst   StDev Gm
 
 **TCP 探測收不到最後一跳？** 確認 `TCP_PORT` 是目標服務的埠，並檢查主機防火牆及雲端網路安全規則是否允許從量測來源連入該 `tcp` 埠，例如 `443/tcp`。
 
-**收到 raw socket 或權限錯誤？** ICMP 和 TCP 探測都需要開啟 raw socket 的權限。確認安裝的 `mtr-packet` 保留套件設定的權限；在受控主機可重試 `sudo TARGET=203.0.113.10 ./mtr/run.sh report`，容器則要允許 `NET_RAW`。
+**收到 raw socket 或權限錯誤？** ICMP 和 TCP 探測都需要開啟 raw socket 的權限。確認安裝的 `mtr-packet` 保留套件設定的權限；在受控主機可重試 `sudo TARGET=203.0.113.10 ./mtr/run.sh report`。容器需要 `NET_RAW`：Docker 預設提供此權限，Podman 或移除了此權限的 Docker 設定需加 `--cap-add NET_RAW`。

@@ -25,7 +25,7 @@ anm_asn_download() {
 
 anm_install() (
     local script=asn/.upstream-asn
-    if (( ${offline:-0} )); then
+    if [[ ${ANM_OFFLINE:-0} == 1 ]]; then
         [[ -f $script ]] || die "離線包缺少 asn 腳本，請重新執行 ./install.sh bundle asn。"
         anm_asn_verify "$script"
     else
@@ -37,12 +37,8 @@ anm_install() (
     install -m 0755 -- "$script" /usr/local/bin/asn || die "無法安裝 asn。"
 )
 
-anm_bundle_extra() (
-    local script payload=asn/.upstream-asn
-    script=$(mktemp) || die "無法建立 asn 打包暫存檔。"
-    trap 'rm -f -- "$script"' EXIT
-    anm_asn_download "$script"
-    mv -f -- "$script" "$payload" || die "無法準備 asn 離線檔案。"
-    # 根入口會封裝整個工具資料夾，包含這個下載檔。
-    printf '%s\n' "$payload"
-)
+anm_bundle_prepare() {
+    local payload=$3/asn/.upstream-asn
+    rm -f -- "$payload" || die "無法清除暫存區舊檔：$payload"
+    anm_asn_download "$payload"
+}

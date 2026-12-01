@@ -26,7 +26,10 @@ valid_ipv4() {
 ip=$1; port=${2:-}
 valid_ipv4 "$ip" || { echo "錯誤：'$ip' 不是有效的 IPv4 位址" >&2; usage; }
 if [[ -n $port ]]; then
-    [[ $port =~ ^[0-9]{1,5}$ ]] && (( 10#$port >= 1 && 10#$port <= 65535 )) || { echo "錯誤：埠號需為 1-65535" >&2; usage; }
+    if [[ ! $port =~ ^[0-9]{1,5}$ ]] || (( 10#$port < 1 || 10#$port > 65535 )); then
+        echo "錯誤：埠號需為 1-65535" >&2
+        usage
+    fi
     port=$((10#$port))
 fi
 [[ $EUID -eq 0 ]] || { echo "錯誤：需要 root 權限（tcpdump 擷取封包）" >&2; exit 1; }

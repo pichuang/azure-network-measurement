@@ -69,10 +69,38 @@ offline_install() (
 )
 
 install_systemd_unit() {
-    local source_file=$1 unit=$2
-    install -m 0644 -- "$source_file" "/etc/systemd/system/$unit" || die "無法複製 $unit。"
-    systemctl daemon-reload || die "無法重新載入 systemd 設定。"
-    systemctl enable --now "$unit" || die "無法啟用 $unit。"
+    local source_file=$1 unit=$2 destination=/etc/systemd/system/$2
+    local -a start=(enable --now)
+    if ! cmp -s -- "$source_file" "$destination"; then
+        install -m 0644 -- "$source_file" "$destination" || die "無法複製 $unit。"
+        systemctl daemon-reload || die "無法重新載入 systemd 設定。"
+        systemctl enable "$unit" || die "無法啟用 $unit。"
+        start=(restart)
+    fi
+    if ! systemctl "${start[@]}" "$unit" || ! systemctl is-active --quiet "$unit"; then
+        journalctl -u "$unit" -n 30 --no-pager || warn "無法讀取 $unit 的日誌。"
+        die "$unit 未能啟動。"
+    fi
+}
+
+bundle_compose_image() {
+    local compose=$1 arch=$2 archive=$3 engine image platform
+    if command -v docker >/dev/null; then
+        engine=docker
+    elif command -v podman >/dev/null; then
+        engine=podman
+    else
+        die "封存 Compose 映像需要 Docker 或 Podman，以及 Compose。"
+    fi
+    image=$("$engine" compose -f "$compose" config --no-env-resolution --images) ||
+        die "無法取得 $compose 的映像名稱。"
+    "$engine" pull --platform "linux/$arch" "$image" || die "無法下載 $image（linux/$arch）。"
+    platform=$("$engine" image inspect --format '{{.Os}}/{{.Architecture}}' "$image") ||
+        die "無法確認 $image 的架構。"
+    [[ $platform == "linux/$arch" ]] || die "映像架構為 $platform，預期 linux/$arch。"
+    rm -f -- "$archive" || die "無法清除暫存區舊映像：$archive"
+    "$engine" image save --output "$archive" "$image" || die "無法封存 $image。"
+    log "已封存 $image（$platform）。"
 }
 
 repo_root() {

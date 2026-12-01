@@ -35,10 +35,6 @@ anm_service() (
     install_systemd_unit "$unit_file" smokeping.service
 )
 
-anm_bundle_extra() {
-    [[ -s smokeping/image.tar && -f smokeping/image.tar && ! -L smokeping/image.tar ]] ||
-        die '請先從乾淨的 checkout 執行 ./smokeping/prepare-bundle.sh 下載並封存映像。'
-    [[ ! -e smokeping/.env && ! -L smokeping/.env ]] ||
-        die '離線包會收錄整個工具資料夾；請用沒有 smokeping/.env 的乾淨 checkout 打包。'
-    printf '%s\n' smokeping/image.tar
+anm_bundle_prepare() {
+    bundle_compose_image smokeping/compose.yaml "$2" "$3/smokeping/image.tar"
 }

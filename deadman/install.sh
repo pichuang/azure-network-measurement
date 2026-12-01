@@ -23,7 +23,7 @@ anm_deadman_download() {
 
 anm_install() (
     local archive=deadman/.upstream.tar.gz destination=/opt/anm-deadman
-    if (( ${offline:-0} )); then
+    if [[ ${ANM_OFFLINE:-0} == 1 ]]; then
         [[ -f $archive ]] || die "離線包缺少 deadman 原始碼，請重新執行 ./install.sh bundle deadman。"
         anm_deadman_verify "$archive"
     else
@@ -40,12 +40,8 @@ anm_install() (
     ln -sfnT -- "$destination/deadman" /usr/local/bin/deadman || die "無法建立 deadman 執行入口。"
 )
 
-anm_bundle_extra() (
-    local archive payload=deadman/.upstream.tar.gz
-    archive=$(mktemp) || die "無法建立 deadman 打包暫存檔。"
-    trap 'rm -f -- "$archive"' EXIT
-    anm_deadman_download "$archive"
-    mv -f -- "$archive" "$payload" || die "無法準備 deadman 離線檔案。"
-    # 根入口會封裝整個工具資料夾，包含這個下載檔。
-    printf '%s\n' "$payload"
-)
+anm_bundle_prepare() {
+    local payload=$3/deadman/.upstream.tar.gz
+    rm -f -- "$payload" || die "無法清除暫存區舊檔：$payload"
+    anm_deadman_download "$payload"
+}

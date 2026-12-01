@@ -6,6 +6,7 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
 fi
 
 anm_packages() { printf '%s\n' docker.io docker-compose-v2; }
+anm_arches() { printf '%s\n' amd64; }
 
 anm_install() {
     if [[ ! -e ifconfig-io/.env && ! -L ifconfig-io/.env ]]; then
@@ -38,10 +39,6 @@ anm_service() (
     install_systemd_unit "$unit_file" ifconfig-io.service
 )
 
-anm_bundle_extra() {
-    [[ -s ifconfig-io/image.tar && -f ifconfig-io/image.tar && ! -L ifconfig-io/image.tar ]] ||
-        die '請先從乾淨的 checkout 執行 ./ifconfig-io/prepare-bundle.sh 下載並封存映像。'
-    [[ ! -e ifconfig-io/.env && ! -L ifconfig-io/.env ]] ||
-        die '離線包會收錄整個工具資料夾；請用沒有 ifconfig-io/.env 的乾淨 checkout 打包。'
-    printf '%s\n' ifconfig-io/image.tar
+anm_bundle_prepare() {
+    bundle_compose_image ifconfig-io/compose.yaml "$2" "$3/ifconfig-io/image.tar"
 }

@@ -12,7 +12,7 @@ usage() {
 
 參數：
   --service  安裝並啟動工具提供的 systemd 服務
-  --offline  只用解開的離線包內的 debs/ 安裝，不下載套件
+  --offline  只用解開的離線包安裝，不連網下載
   --ubuntu   離線包的 Ubuntu 版本，預設 24.04
   --arch     離線包的架構，預設 amd64
   --out      離線包的輸出資料夾，預設 ./dist/
@@ -112,10 +112,10 @@ load_tool() {
     local tool=$1 hook lines package
     [[ $tool =~ ^[a-z0-9][a-z0-9_-]*$ && -f $root/$tool/install.sh ]] ||
         die "找不到工具「$tool」，請用 ./install.sh list 查詢。"
-    unset -f anm_packages anm_install anm_service anm_bundle_extra
+    unset -f anm_packages anm_install anm_service anm_bundle_extra anm_bundle_prepare anm_arches
     # shellcheck source=/dev/null
     source "$root/$tool/install.sh"
-    for hook in anm_packages anm_install anm_bundle_extra; do
+    for hook in anm_packages anm_install; do
         declare -F "$hook" >/dev/null || die "$tool/install.sh 未定義 $hook。"
     done
 
@@ -129,10 +129,33 @@ load_tool() {
     done <<< "$lines"
 }
 
+check_tool_arch() {
+    local tool=$1 arch=$2 lines supported matched=0
+    local -a arches=()
+    if declare -F anm_arches >/dev/null; then
+        lines=$(cd -- "$root" && anm_arches) || die "無法取得 $tool 支援的架構。"
+    else
+        lines=$'amd64\narm64'
+    fi
+    while IFS= read -r supported; do
+        case "$supported" in
+            amd64|arm64) ;;
+            *) die "$tool 宣告的架構無效：${supported:-空白}" ;;
+        esac
+        arches+=("$supported")
+        if [[ $supported == "$arch" ]]; then
+            matched=1
+        fi
+    done <<< "$lines"
+    (( matched )) || die "$tool 僅支援 ${arches[*]}，不支援 $arch。"
+}
+
 install_tool() {
-    local tool=$1
+    local tool=$1 arch
     load_tool "$tool"
-    if (( offline )); then
+    arch=$(dpkg --print-architecture) || die "無法確認主機架構。"
+    check_tool_arch "$tool" "$arch"
+    if [[ $ANM_OFFLINE == 1 ]]; then
         offline_install "$root"
         if [[ -n ${tool_packages[0]:-} ]]; then
             packages_installed "${tool_packages[@]}" || die "離線安裝包缺少 $tool 所需的套件。"
@@ -175,9 +198,15 @@ bundle_tool() (
     [[ $ubuntu == 22.04 || $ubuntu == 24.04 ]] || die "--ubuntu 僅接受 22.04 或 24.04。"
     [[ $arch == amd64 || $arch == arm64 ]] || die "--arch 僅接受 amd64 或 arm64。"
     load_tool "$tool"
+    check_tool_arch "$tool" "$arch"
+    [[ ! -e $root/$tool/.env && ! -L $root/$tool/.env ]] ||
+        die "離線包不可包含 $tool/.env，請用沒有此檔案的乾淨 checkout 打包。"
 
     local -a files=(install.sh lib "$tool")
-    lines=$(cd -- "$root" && anm_bundle_extra)
+    lines=
+    if declare -F anm_bundle_extra >/dev/null; then
+        lines=$(cd -- "$root" && anm_bundle_extra) || die "無法取得 $tool 的額外打包路徑。"
+    fi
     while IFS= read -r path; do
         [[ -n $path ]] || continue
         case "/$path/" in
@@ -197,8 +226,16 @@ bundle_tool() (
     scratch=$(mktemp -d "$out/.bundle-tmp.XXXXXXXX")
     trap 'rm -rf -- "$scratch"' EXIT
     mkdir -p -- "$scratch/root/debs"
-    COPYFILE_DISABLE=1 tar --no-acls --no-xattrs -C "$root" --exclude=.git -cf - -- "${files[@]}" |
+    COPYFILE_DISABLE=1 tar --no-acls --no-xattrs -C "$root" --exclude=.git --exclude=.env -cf - -- "${files[@]}" |
         tar -C "$scratch/root" -xf -
+
+    # 選用：從 repo 根目錄呼叫 anm_bundle_prepare <ubuntu> <arch> <workdir>。
+    # workdir 是與 repo 同結構的 $scratch/root；只可寫入 <workdir>/<tool>/，
+    # 不可改動 repo。該工具資料夾（含 hook 產物）及額外路徑會一併封裝。
+    if declare -F anm_bundle_prepare >/dev/null; then
+        (cd -- "$root" && anm_bundle_prepare "$ubuntu" "$arch" "$scratch/root") ||
+            die "無法準備 $tool 的離線檔案。"
+    fi
 
     if [[ -n ${tool_packages[0]:-} ]]; then
         if command -v podman >/dev/null; then
@@ -246,13 +283,14 @@ case "$command_name" in
         (( $# > 0 )) || die "bundle 需要指定工具，請用 ./install.sh list 查詢。"
         bundle_tool "$@" ;;
     *)
-        service=0 offline=0
+        service=0
+        export ANM_OFFLINE=0
         for arg in "$@"; do
             case "$arg" in
                 --service) service=1 ;;
                 --offline)
                     [[ $command_name != all ]] || die "all 不支援 --offline，請指定單一工具。"
-                    offline=1 ;;
+                    ANM_OFFLINE=1 ;;
                 *) die "未知的安裝參數：$arg" ;;
             esac
         done
@@ -264,7 +302,7 @@ case "$command_name" in
             done < <(tool_scripts)
         else
             [[ $command_name != -* ]] || die "未知的參數：$command_name"
-            [[ $offline == 0 || -d $root/debs ]] ||
+            [[ $ANM_OFFLINE == 0 || -d $root/debs ]] ||
                 die "找不到 debs/，請解開離線安裝包後再執行。"
             require_root
             check_ubuntu

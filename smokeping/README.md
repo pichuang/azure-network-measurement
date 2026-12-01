@@ -65,12 +65,11 @@ curl -fsSL "https://raw.githubusercontent.com/pichuang/azure-network-measurement
 
 遠端安裝會替換舊目錄。升級前請先備份 `config/`、`data/` 和 `.env`。
 
-離線打包：在可連網、可操作 Docker 的主機上，從未部署過的乾淨 checkout 根目錄執行。`arch` 可用 `amd64` 或 `arm64`；`ubuntu` 和 `arch` 都要與目標伺服器相同。第一條指令拉取並封存固定版本映像，第二條把映像和 APT 套件打包。根打包器會收錄整個工具資料夾，請勿從含有實際設定、密碼或量測資料的目錄打包。
+離線打包：在可連網、裝有 Docker 或 Podman 及 Compose 的主機上，從未部署過的乾淨 checkout 根目錄執行。`arch` 可用 `amd64` 或 `arm64`；`ubuntu` 和 `arch` 都要與目標伺服器相同。打包指令會下載指定架構的固定版本映像和 APT 套件。打包器會收錄整個工具資料夾，請勿從含有實際設定、密碼或量測資料的目錄打包。
 
 ```bash
 ubuntu=24.04
 arch=amd64
-./smokeping/prepare-bundle.sh "$arch"
 ./install.sh bundle smokeping --ubuntu "$ubuntu" --arch "$arch"
 ```
 
