@@ -69,7 +69,7 @@ UDP 結果另外會列出 `Jitter`（封包到達間隔的變動量，單位為�
 | --- | --- |
 | Ubuntu 直接安裝 | 有 Git 的主機可貼上 `git clone https://github.com/pichuang/azure-network-measurement.git && cd azure-network-measurement && sudo ./install.sh iperf3`，下載 repo 並安裝 iperf3。已有 repo 時只需在根目錄執行 `sudo ./install.sh iperf3`；伺服器要常駐時改用 `sudo ./install.sh iperf3 --service`。 |
 | 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- iperf3`，把 repo 安裝檔放到 `/opt/azure-network-measurement` 並安裝 iperf3。 |
-| Docker | 預期可用 `docker run --rm -it --network host ghcr.io/pichuang/anm-iperf3 -c 203.0.113.10`，從容器測已啟動的伺服器。M3 發布映像前尚未可用。 |
+| Docker | 在客戶端執行 `docker run --rm -it --network host ghcr.io/pichuang/anm-iperf3 -c 203.0.113.10`，量測往已啟動的伺服器的 TCP 吞吐量。 |
 | 離線安裝 | 在有網路且裝有 Podman 或 Docker 的主機執行 `./install.sh bundle iperf3 --ubuntu 24.04 --arch amd64`，把 `dist/anm-iperf3-ubuntu24.04-amd64.tar.gz` 複製到目標主機並放在目前資料夾，再執行 `mkdir -p anm-iperf3-offline && tar -xzf anm-iperf3-ubuntu24.04-amd64.tar.gz -C anm-iperf3-offline && cd anm-iperf3-offline && sudo ./install.sh iperf3 --offline`。打包時請選與目標相同的 Ubuntu 版本和架構。 |
 
 遠端安裝若要固定版本，把以下的 `ref` 換成要使用的 Git 標籤。下載腳本和 repo 封存檔會使用同一個版本。

@@ -76,10 +76,30 @@ scanlog 報表：2026-12-01（共 1 天的紀錄）
 | --- | --- |
 | Ubuntu 直接安裝 | 在 Ubuntu 22.04 或 24.04 目標主機的 repo 根目錄執行 `sudo ./install.sh probe-target`；要安裝 `scanlog` 時加 `--service`。 |
 | 遠端安裝 | 工具發布到指定版本後，在目標主機執行下方的 `curl` 指令，將 repo 安裝到 `/opt/azure-network-measurement`。 |
-| Docker | 專用映像尚未發布。建議直接在目標主機執行；見下方容器限制。 |
+| Docker | 用 `ghcr.io/pichuang/anm-probe-target` 執行 `ipwatch` 或 `scanreport`。在目標主機擷取封包，或掛載紀錄目錄產生報表，指令見下方。 |
 | 離線安裝 | 在線上主機打包後，在相同 Ubuntu 版本及架構的目標主機解開安裝。 |
 
-`ipwatch` 與 `scanreport` 是 CLI，安裝器會把指令及其 AWK 檔放到 `/opt/probe-target`，並在 `/usr/local/bin` 建立指令連結。根安裝器會安裝 `gawk`、`tcpdump`、`iproute2`；`scanlog` 還會用到 Ubuntu 基本系統中 `util-linux` 提供的 `flock`。
+`ipwatch` 與 `scanreport` 是 CLI，安裝器會把指令及其 AWK 檔放到 `/opt/probe-target`，並在 `/usr/local/bin` 建立指令連結。根安裝器會安裝 `gawk`、`tcpdump`、`iproute2` 和 `netcat-openbsd`；`scanlog` 還會用到 Ubuntu 基本系統中 `util-linux` 提供的 `flock`。
+
+Docker：在有權擷取封包的 Linux 目標主機執行。把 `IFACE` 換成接收探測的介面，`HOST` 換成本機位址，`SOURCE` 換成探測來源。
+
+```bash
+IFACE=eth0
+HOST=203.0.113.10
+SOURCE=198.51.100.7
+docker run --rm -it --network host --cap-add NET_RAW -e IPWATCH_IFACE="$IFACE" -e IPWATCH_HOST="$HOST" ghcr.io/pichuang/anm-probe-target ipwatch "$SOURCE"
+```
+
+使用 Podman 擷取 Linux 主機封包時，改用 `sudo podman run`，並保留 `--network host` 與 `--cap-add NET_RAW`。`ipwatch` 也需要容器內的 root 權限。在 macOS 上，容器的主機網路是 Linux 虛擬機的網路。
+
+查看報表時，將紀錄資料夾唯讀掛載即可，不需要主機網路或 `NET_RAW`。把 `LOGS` 換成存放 scanlog 紀錄的絕對路徑。
+
+```bash
+LOGS=/var/log/scanlog
+docker run --rm --network none -v "$LOGS:/logs:ro" ghcr.io/pichuang/anm-probe-target scanreport 7d --dir /logs
+```
+
+常駐記錄仍在目標主機上用 systemd 執行，不透過此映像啟動 `scanlog`。
 
 遠端安裝：把 `ref` 換成已包含此工具安裝入口且信任的 Git 標籤。
 
@@ -105,8 +125,6 @@ tar -xzf "$archive" -C anm-probe-target-offline
 cd anm-probe-target-offline
 sudo ./install.sh probe-target --offline
 ```
-
-容器限制：`scanlog` 依靠目標主機的 systemd 常駐，不適合部署在一般應用容器。`tcpdump` 要看 Linux 主機的介面，需要主機網路（`--network host`）和 `CAP_NET_RAW`；`ipwatch` 本身也要求 root。`scanreport` 只需能讀取紀錄檔，不需要擷取權限。
 
 ## 常駐服務
 

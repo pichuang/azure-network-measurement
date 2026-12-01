@@ -64,7 +64,7 @@ Ubuntu 直接安裝與遠端安裝支援 22.04 和 24.04，兩端都需要安裝
 | --- | --- |
 | Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh 2ping`；伺服器要安裝並啟動本 repo 的常駐服務時，改用 `sudo ./install.sh 2ping --service`。 |
 | 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- 2ping`，把 repo 安裝檔放到 `/opt/azure-network-measurement` 並安裝 2ping。 |
-| Docker | 預期可用 `docker run --rm -it --network host ghcr.io/pichuang/anm-2ping --count 5 203.0.113.10`，從容器測已啟動的伺服器。映像在 M3 發布，尚未可用。 |
+| Docker | 在客戶端執行 `docker run --rm -it --network host ghcr.io/pichuang/anm-2ping --count 5 203.0.113.10`，向已啟動的伺服器送出 5 次探測。 |
 | 離線安裝 | 在有網路且裝有 Podman 或 Docker 的主機執行 `./install.sh bundle 2ping --ubuntu 24.04 --arch amd64`，把 `dist/anm-2ping-ubuntu24.04-amd64.tar.gz` 複製到目標主機的目前資料夾，再執行 `mkdir -p anm-2ping-offline && tar -xzf anm-2ping-ubuntu24.04-amd64.tar.gz -C anm-2ping-offline && cd anm-2ping-offline && sudo ./install.sh 2ping --offline`。打包時請選與目標相同的 Ubuntu 版本和架構。 |
 
 遠端安裝若要固定版本，把以下的 `ref` 換成要使用的 Git 標籤，讓腳本與 repo 封存檔使用同一個版本。

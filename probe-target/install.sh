@@ -5,7 +5,7 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     exit 1
 fi
 
-anm_packages() { printf '%s\n' gawk tcpdump iproute2; }
+anm_packages() { printf '%s\n' gawk tcpdump iproute2 netcat-openbsd; }
 
 anm_install() {
     local src=probe-target/tools dest=/opt/probe-target dir mode name entry

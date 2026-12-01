@@ -51,7 +51,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' "http://$SERVER:$HOST_PORT/smokeping/
 | --- | --- |
 | Ubuntu 直接安裝 | 在伺服器的 repo 根目錄執行 `sudo ./install.sh smokeping`，安裝 Docker 與 Compose；要用 `--service` 的步驟見下一段。 |
 | 遠端安裝 | 工具發布到指定版本後，在伺服器執行下方的 `curl` 指令，將 repo 安裝到 `/opt/azure-network-measurement`。 |
-| Docker | 已有 Docker Compose 時，直接用[上手指令](#30-秒上手)啟動已發布的上游映像 `lscr.io/linuxserver/smokeping:2.9.0-r0-ls192`。 |
+| Docker | 在伺服器的 repo 根目錄執行 `docker compose -f smokeping/compose.yaml up -d`，用上游映像啟動服務。設定量測目標及連接埠的步驟見[上手指令](#30-秒上手)。 |
 | 離線安裝 | 在有網路且裝有 Docker 和 Compose 的主機產生映像與離線包；把離線包帶到相同 Ubuntu 版本及架構的伺服器解開安裝。 |
 
 Ubuntu 22.04 與 24.04 使用官方 `universe` 的 `docker.io` 和 `docker-compose-v2`。請啟用 `*-updates`；使用 Ubuntu 套件庫可直接沿用根安裝器的離線打包流程，不必另加 Docker 的 APT 來源或 GPG 金鑰。

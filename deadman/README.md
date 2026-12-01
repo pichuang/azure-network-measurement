@@ -74,7 +74,7 @@ tcp-443         10.0.0.20        20%   12   11   10  ▂X▂X
 | --- | --- |
 | Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh deadman`。固定版本的原始碼在 `/opt/anm-deadman`，執行入口是 `/usr/local/bin/deadman`。 |
 | 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- deadman`；repo 會放在 `/opt/azure-network-measurement`。 |
-| Docker | 預計可用 `docker run --rm -it --network host --cap-add NET_RAW -v "$PWD/deadman-local.conf:/probe.conf:ro" ghcr.io/pichuang/anm-deadman /probe.conf`。M3 發布映像前尚未可用。 |
+| Docker | 備妥上方的 `deadman-local.conf` 後，執行 `docker run --rm -it --network host --cap-add NET_RAW -e CONFIG=/probe.conf -v "$PWD/deadman-local.conf:/probe.conf:ro" ghcr.io/pichuang/anm-deadman`。使用 Podman 時改用 `podman run`，並保留 `--cap-add NET_RAW`。 |
 | 離線安裝 | 在有網路且裝有 `curl`、`sha256sum` 及 Podman 或 Docker 的主機執行 `./install.sh bundle deadman --ubuntu 24.04`。選擇與目標相同的 Ubuntu 版本和架構；把 `dist/` 中產生的離線包複製到目標主機，解開後執行 `sudo ./install.sh deadman --offline`。安裝只讀取包內的原始碼與 APT 套件，不需 `pip`。 |
 
 ## 常駐服務

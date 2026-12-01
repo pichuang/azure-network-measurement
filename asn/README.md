@@ -66,7 +66,7 @@ TARGET="$TARGET" ./asn/run.sh lookup
 | --- | --- |
 | Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh asn`；固定版本的上游腳本會安裝到 `/usr/local/bin/asn`。 |
 | 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- asn`；repo 會放在 `/opt/azure-network-measurement`。 |
-| Docker | 預計可用 `docker run --rm -it ghcr.io/pichuang/anm-asn -n 203.0.113.10`。M3 發布映像前尚未可用。 |
+| Docker | 執行 `docker run --rm -it -e TARGET=203.0.113.10 ghcr.io/pichuang/anm-asn lookup`，查詢路由資料，不追蹤路徑。 |
 | 離線安裝 | 在有網路且裝有 `curl`、`sha256sum` 及 Podman 或 Docker 的主機執行 `./install.sh bundle asn --ubuntu 24.04`。選擇與目標相同的 Ubuntu 版本和架構；把 `dist/` 中產生的離線包複製到目標主機，解開後執行 `sudo ./install.sh asn --offline`。安裝只讀取包內的腳本與套件；實際查詢仍需要網路。 |
 
 ## 常駐服務

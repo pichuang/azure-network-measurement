@@ -5,7 +5,9 @@
 set -uo pipefail
 
 usage() {
-    cat >&2 <<'EOF'
+    local status=${1:-2} fd=2
+    [[ $status != 0 ]] || fd=1
+    cat >&"$fd" <<'EOF'
 用法：ipwatch <IPv4> [埠]
   即時顯示該 IP 與本機之間的 TCP（SYN / SYN-ACK / ACK / RST / FIN）、UDP、ICMP 封包，
   探測 1 秒內本機沒有回應時標示 NO-RESPONSE；封包停止 2 秒會印分隔線區分測試組；
@@ -13,7 +15,7 @@ usage() {
 範例：ipwatch 198.51.100.7
       ipwatch 198.51.100.7 443
 EOF
-    exit 2
+    exit "$status"
 }
 
 valid_ipv4() {
@@ -22,6 +24,7 @@ valid_ipv4() {
     for o in "${BASH_REMATCH[@]:1}"; do (( 10#$o <= 255 )) || return 1; done
 }
 
+if [[ $# == 1 && ( $1 == --help || $1 == -h ) ]]; then usage 0; fi
 [[ $# -ge 1 && $# -le 2 ]] || usage
 ip=$1; port=${2:-}
 valid_ipv4 "$ip" || { echo "錯誤：'$ip' 不是有效的 IPv4 位址" >&2; usage; }

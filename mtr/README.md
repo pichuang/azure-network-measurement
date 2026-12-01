@@ -61,7 +61,7 @@ HOST: probe            Loss%  Snt Drop  Rcv    Last  Best   Avg  Wrst   StDev Gm
 | --- | --- |
 | Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh mtr`。 |
 | 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- mtr`；repo 會放在 `/opt/azure-network-measurement`。 |
-| Docker | 預計在量測來源使用 `docker run --rm -it --network host --cap-add NET_RAW ghcr.io/pichuang/anm-mtr 203.0.113.10`。M3 發布映像前尚未可用。 |
+| Docker | 在量測來源執行 `docker run --rm -it --network host -e TARGET=203.0.113.10 ghcr.io/pichuang/anm-mtr interactive`。需要 `NET_RAW`（Docker 預設提供）；Podman 使用 `podman run --rm -it --network host --cap-add NET_RAW -e TARGET=203.0.113.10 ghcr.io/pichuang/anm-mtr interactive`。 |
 | 離線安裝 | 在有網路且裝有 Podman 或 Docker 的主機執行 `./install.sh bundle mtr --ubuntu 24.04`。選擇與目標相同的 Ubuntu 版本和架構；把 `dist/` 中產生的離線包複製到目標主機，解開後執行 `sudo ./install.sh mtr --offline`。 |
 
 ## 常駐服務

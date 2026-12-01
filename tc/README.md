@@ -64,7 +64,7 @@ qdisc netem a11: root refcnt 2 limit 1000 delay 100ms
 | --- | --- |
 | Ubuntu 直接安裝 | 在 repo 根目錄執行 `sudo ./install.sh tc`，只安裝 `iproute2`。 |
 | 遠端安裝 | 執行 `curl -fsSL https://raw.githubusercontent.com/pichuang/azure-network-measurement/main/install.sh \| sudo bash -s -- tc`；repo 會放在 `/opt/azure-network-measurement`。 |
-| Docker | 預計可用 `docker run --rm --network host --cap-add NET_ADMIN ghcr.io/pichuang/anm-tc qdisc show dev lo`。需要 `--network host --cap-add NET_ADMIN`；容器變更的規則會影響 Linux 主機網路。M3 發布映像前尚未可用。 |
+| Docker | 在隔離的 Linux 主機執行 `docker run --rm --network host --cap-add NET_ADMIN -e DEV=lo ghcr.io/pichuang/anm-tc show`，查看主機 `lo` 的規則。使用 Podman 時改用 `sudo podman run`，並保留 `--network host` 與 `--cap-add NET_ADMIN`。變更規則會影響主機網路；只測容器自己的介面時，省略 `--network host`。 |
 | 離線安裝 | 在有網路且裝有 Podman 或 Docker 的主機執行 `./install.sh bundle tc --ubuntu 24.04`。選擇與目標相同的 Ubuntu 版本和架構；把 `dist/` 中產生的離線包複製到目標主機，解開後執行 `sudo ./install.sh tc --offline`。 |
 
 ## 常駐服務

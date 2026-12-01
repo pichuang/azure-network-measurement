@@ -56,7 +56,7 @@ curl -fsS "http://$SERVER:$HOST_PORT/ip"
 | --- | --- |
 | Ubuntu 直接安裝 | 在伺服器的 repo 根目錄執行 `sudo ./install.sh ifconfig-io` 作為安裝入口；要用 `--service` 的步驟見下一段。 |
 | 遠端安裝 | 工具發布到指定版本後，在伺服器執行下方的 `curl` 指令，將 repo 安裝到 `/opt/azure-network-measurement`。 |
-| Docker | 已有 Docker Compose 時，直接用[上手指令](#30-秒上手)啟動已發布的上游映像 `docker.io/georgyo/ifconfig.io:202303260813`。上游只提供 `linux/amd64`；原生部署請用 amd64 主機。 |
+| Docker | 在 amd64 伺服器上依[上手指令](#30-秒上手)備妥 `.env`，再從 repo 根目錄執行 `docker compose -f ifconfig-io/compose.yaml up -d`，用上游映像啟動服務。 |
 | 離線安裝 | 在有網路且裝有 Docker 和 Compose 的主機產生映像與離線包；把離線包帶到相同 Ubuntu 版本的 amd64 伺服器解開安裝。 |
 
 Ubuntu 22.04 與 24.04 使用官方 `universe` 的 `docker.io` 和 `docker-compose-v2`。請啟用 `*-updates`；使用 Ubuntu 套件庫可直接沿用根安裝器的離線打包流程，不必另加 Docker 的 APT 來源或 GPG 金鑰。
