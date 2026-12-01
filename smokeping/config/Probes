@@ -11,7 +11,7 @@ protocol = 6
 
 + DNS
 binary = /usr/bin/dig
-lookup = google.com
+lookup = example.com
 pings = 20
 step = 60
 

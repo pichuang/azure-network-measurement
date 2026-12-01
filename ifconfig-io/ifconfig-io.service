@@ -1,0 +1,16 @@
+[Unit]
+Description=ifconfig.io 來源位址查詢
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=@ANM_TOOL_DIR@
+ExecStart=/usr/bin/docker compose -f compose.yaml up -d --pull never
+ExecStop=/usr/bin/docker compose -f compose.yaml down
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

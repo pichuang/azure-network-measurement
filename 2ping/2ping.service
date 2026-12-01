@@ -1,0 +1,17 @@
+[Unit]
+Description=2ping listener
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/2ping --listen --quiet --port 15998
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

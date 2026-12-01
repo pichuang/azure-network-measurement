@@ -31,11 +31,13 @@ test_gap() {
 test_args() {
   # 參數錯誤必須 exit 2、stderr 含「用法」，而且不能呼叫 tcpdump
   local tmp marker a rc err
+  local -a args
   tmp=$(scratch) || exit "$?"
   marker="$tmp/tcpdump-called"
   printf '#!/bin/sh\ntouch "%s"\n' "$marker" > "$tmp/tcpdump"; chmod +x "$tmp/tcpdump"
   for a in "" "999.0.2.1" "2001:db8::1" "192.0.2.1 70000" "192.0.2.1 abc" "192.0.2"; do
-    err=$(PATH="$tmp:$PATH" ./ipwatch $a 2>&1 >/dev/null); rc=$?
+    read -r -a args <<< "$a"
+    err=$(PATH="$tmp:$PATH" ./ipwatch "${args[@]}" 2>&1 >/dev/null); rc=$?
     if [[ $rc == 2 && "$err" == *用法* && ! -e "$marker" ]]; then ok "args/'$a'"
     else bad "args/'$a' (rc=$rc, tcpdump_called=$([[ -e $marker ]] && echo yes || echo no))"; fi
   done
@@ -85,7 +87,8 @@ EOF
   ln -s -- "$caplog" "$tmp/small/2026-12-01.log"
   err=$(PATH="$tmp:$PATH" SCANLOG_HOST=203.0.113.10 SCANLOG_IFACE=lo SCANLOG_DIR="$tmp/small" \
     ./scanlog/scanlog-capture 2>&1); rc=$?
-  [[ $rc != 0 && $err == *符號連結* ]] && ok "scanlog/reject-symlink" || bad "scanlog/reject-symlink (rc=$rc)"
+  if [[ $rc != 0 && $err == *符號連結* ]]; then ok "scanlog/reject-symlink"
+  else bad "scanlog/reject-symlink (rc=$rc)"; fi
 
   cat > "$tmp/stat" <<'EOF'
 #!/usr/bin/env bash
@@ -97,7 +100,8 @@ EOF
   chmod +x "$tmp/stat"
   err=$(PATH="$tmp:$PATH" SCANLOG_HOST=203.0.113.10 SCANLOG_IFACE=lo SCANLOG_DIR="$logs" \
     ./scanlog/scanlog-capture 2>&1); rc=$?
-  [[ $rc != 0 && $err == *無法取得紀錄檔大小* ]] && ok "scanlog/stat-error" || bad "scanlog/stat-error (rc=$rc)"
+  if [[ $rc != 0 && $err == *無法取得紀錄檔大小* ]]; then ok "scanlog/stat-error"
+  else bad "scanlog/stat-error (rc=$rc)"; fi
 }
 
 test_prune() {
@@ -107,17 +111,19 @@ test_prune() {
   tmp=$(scratch) || exit "$?"
   for i in $(seq 0 34); do d=$(date -d "-$i day" +%F); echo x > "$tmp/$d.log"; touch -d "$d 12:00" "$tmp/$d.log"; done
   ./scanlog/scanlog-prune "$tmp" 30 200
-  n=$(ls "$tmp"/*.log | wc -l)
-  [[ $n == 31 && -e $tmp/$today.log && ! -e $tmp/$(date -d -31day +%F).log ]] && ok "prune/days" || bad "prune/days (left $n)"
+  n=$(find "$tmp" -maxdepth 1 -type f -name '*.log' -printf '.' | wc -c)
+  if [[ $n == 31 && -e $tmp/$today.log && ! -e $tmp/$(date -d -31day +%F).log ]]; then ok "prune/days"
+  else bad "prune/days (left $n)"; fi
   # 總量超過 1 MB：從最舊刪到 <=1 MB，今天的檔案保留（即使單獨就超過上限）
   tmp=$(scratch) || exit "$?"
   for i in 0 1 2 3; do d=$(date -d "-$i day" +%F); head -c 400000 /dev/zero > "$tmp/$d.log"; touch -d "$d 12:00" "$tmp/$d.log"; done
   ./scanlog/scanlog-prune "$tmp" 30 1
   n=$(du -cb "$tmp"/*.log | tail -1 | cut -f1)
-  [[ $n -le 1048576 && -e $tmp/$today.log && ! -e $tmp/$(date -d -3day +%F).log ]] && ok "prune/size" || bad "prune/size (bytes $n)"
+  if [[ $n -le 1048576 && -e $tmp/$today.log && ! -e $tmp/$(date -d -3day +%F).log ]]; then ok "prune/size"
+  else bad "prune/size (bytes $n)"; fi
   head -c 2000000 /dev/zero > "$tmp/$today.log"
   ./scanlog/scanlog-prune "$tmp" 30 1
-  [[ -e $tmp/$today.log ]] && ok "prune/keep-today" || bad "prune/keep-today"
+  if [[ -e $tmp/$today.log ]]; then ok "prune/keep-today"; else bad "prune/keep-today"; fi
 }
 
 test_prune_invalid() {
@@ -135,10 +141,12 @@ test_prune_invalid() {
   printf 'old' > "$old"
   printf 'keep' > "$recent"
   err=$(./scanlog/scanlog-prune "$tmp/alias/" 30 1 2>&1); rc=$?
-  [[ $rc != 0 && $err == *符號連結* && -e $old ]] && ok "prune/reject-symlink-dir" || bad "prune/reject-symlink-dir"
+  if [[ $rc != 0 && $err == *符號連結* && -e $old ]]; then ok "prune/reject-symlink-dir"
+  else bad "prune/reject-symlink-dir"; fi
   for mb in 0 -1 1.5 abc ''; do
     err=$(./scanlog/scanlog-prune "$dir" 30 "$mb" 2>&1); rc=$?
-    [[ $rc != 0 && $err == *容量上限* && -e $old ]] && ok "prune/invalid-capacity '$mb'" || bad "prune/invalid-capacity '$mb'"
+    if [[ $rc != 0 && $err == *容量上限* && -e $old ]]; then ok "prune/invalid-capacity '$mb'"
+    else bad "prune/invalid-capacity '$mb'"; fi
   done
   if ./scanlog/scanlog-prune "$dir" 30 01 && [[ ! -e $old && -f $recent && -e $tmp/untouched &&
     -L $dir/2020-01-02.log && -d $dir/2020-01-03.log && -f $dir/2026-02-31.log && -f $dir/not-a-date.log ]]; then
@@ -155,10 +163,11 @@ test_report() {
 test_missing_day() {
   local out rc
   out=$(./scanreport 2020-01-01 --no-asn --dir tests/fixtures/report/logs 2>&1); rc=$?
-  [[ $rc == 0 && "$out" == *"沒有 2020-01-01 的紀錄（目錄 $PWD/tests/fixtures/report/logs）"* ]] &&
-    ok "report/missing-day-absolute-dir" || bad "report/missing-day-absolute-dir (rc=$rc)"
+  if [[ $rc == 0 && "$out" == *"沒有 2020-01-01 的紀錄（目錄 $PWD/tests/fixtures/report/logs）"* ]]; then
+    ok "report/missing-day-absolute-dir"
+  else bad "report/missing-day-absolute-dir (rc=$rc)"; fi
   out=$(./scanreport 1999-99-99 --no-asn 2>&1); rc=$?
-  [[ $rc == 2 && "$out" == *用法* ]] && ok "report/bad-arg" || bad "report/bad-arg (rc=$rc)"
+  if [[ $rc == 2 && "$out" == *用法* ]]; then ok "report/bad-arg"; else bad "report/bad-arg (rc=$rc)"; fi
 }
 test_no_asn() {
   # 只有 --asn 才可連外並寫入快取
@@ -201,11 +210,13 @@ test_range() {
   printf '%sT01:00:00\t192.0.2.6\tTCP\t80\n%sT02:00:00\t192.0.2.6\tTCP\t81\n' "$(date -d -2day +%F)" "$(date -d -2day +%F)" > "$tmp/$(date -d -2day +%F).log"
   printf '%sT01:00:00\t192.0.2.7\tTCP\t80\n' "$(date -d -9day +%F)" > "$tmp/$(date -d -9day +%F).log"
   out=$(./scanreport 7d --no-asn --dir "$tmp" 2>&1)
-  [[ "$out" == *"總筆數 3、不重複來源 2"* && "$out" == *"共 2 天的紀錄"* ]] && ok "report/7d" || bad "report/7d"
+  if [[ "$out" == *"總筆數 3、不重複來源 2"* && "$out" == *"共 2 天的紀錄"* ]]; then ok "report/7d"
+  else bad "report/7d"; fi
   out=$(./scanreport 08d --dir "$tmp" 2>&1); rc=$?
-  [[ $rc == 0 && $out == *"最近 8 天"* && $out == *"總筆數 3"* ]] && ok "report/08d-decimal" || bad "report/08d-decimal"
+  if [[ $rc == 0 && $out == *"最近 8 天"* && $out == *"總筆數 3"* ]]; then ok "report/08d-decimal"
+  else bad "report/08d-decimal"; fi
   out=$(./scanreport 367d --dir "$tmp" 2>&1); rc=$?
-  [[ $rc == 2 && $out == *"1 至 366 天"* ]] && ok "report/day-bound" || bad "report/day-bound"
+  if [[ $rc == 2 && $out == *"1 至 366 天"* ]]; then ok "report/day-bound"; else bad "report/day-bound"; fi
 }
 
 test_report_denied() {
@@ -221,7 +232,8 @@ test_report_denied() {
       file) chmod 0755 -- "$tmp/logs"; chmod 0600 -- "$tmp/logs/2026-12-01.log"; path="$tmp/logs" ;;
     esac
     out=$(runuser -u nobody -- ./scanreport 2026-12-01 --dir "$path" 2>&1); rc=$?
-    [[ $rc == 1 && $out == *權限不足*sudo* ]] && ok "report/denied-$label" || bad "report/denied-$label (rc=$rc)"
+    if [[ $rc == 1 && $out == *權限不足*sudo* ]]; then ok "report/denied-$label"
+    else bad "report/denied-$label (rc=$rc)"; fi
   done
 }
 
@@ -229,14 +241,16 @@ test_ipwatch_badiface() {
   # tcpdump 起不來（介面不存在）時必須在數秒內以非 0 結束並顯示錯誤，不能靜默卡住
   local err rc
   err=$(IPWATCH_IFACE=nosuch-if0 IPWATCH_HOST=203.0.113.10 timeout 10 ./ipwatch 198.51.100.7 2>&1 >/dev/null); rc=$?
-  [[ $rc == 1 && "$err" == *tcpdump* && "$err" == *nosuch-if0* ]] && ok "ipwatch/bad-iface" || bad "ipwatch/bad-iface (rc=$rc)"
+  if [[ $rc == 1 && "$err" == *tcpdump* && "$err" == *nosuch-if0* ]]; then ok "ipwatch/bad-iface"
+  else bad "ipwatch/bad-iface (rc=$rc)"; fi
 }
 test_capture_stderr() {
   # scanlog-capture 不得丟棄 tcpdump 的錯誤輸出（交給 journal）
   local err tmp rc
   tmp=$(scratch) || exit "$?"
   err=$(SCANLOG_IFACE=nosuch-if0 SCANLOG_HOST=203.0.113.10 SCANLOG_DIR="$tmp" timeout 10 ./scanlog/scanlog-capture 2>&1 >/dev/null); rc=$?
-  [[ $rc == 1 && "$err" == *nosuch-if0* ]] && ok "scanlog/tcpdump-error" || bad "scanlog/tcpdump-error (rc=$rc)"
+  if [[ $rc == 1 && "$err" == *nosuch-if0* ]]; then ok "scanlog/tcpdump-error"
+  else bad "scanlog/tcpdump-error (rc=$rc)"; fi
 }
 
 test_parser_errors() {
@@ -271,7 +285,8 @@ EOF
     else bad "$script/parser-error-and-reap (rc=$rc)"; fi
   done
   err=$(PATH="$tmp:$PATH" ./scanreport 2026-12-01 --dir tests/fixtures/report/logs 2>&1); rc=$?
-  [[ $rc == 42 && $err == *解析紀錄* ]] && ok "report/parser-error" || bad "report/parser-error (rc=$rc)"
+  if [[ $rc == 42 && $err == *解析紀錄* ]]; then ok "report/parser-error"
+  else bad "report/parser-error (rc=$rc)"; fi
 }
 
 test_mktemp_error() {
@@ -284,8 +299,9 @@ test_mktemp_error() {
   touch -- "$tmp/.failed"
   err=$(cd "$tmp" && PATH="$tmp:$PATH" IPWATCH_IFACE=lo IPWATCH_HOST=203.0.113.10 \
     "$tools/ipwatch" 198.51.100.7 2>&1); rc=$?
-  [[ $rc != 0 && $err == *暫存檔* && ! -e $tmp/tcpdump-called && -e $tmp/.failed ]] &&
-    ok "ipwatch/mktemp-failure" || bad "ipwatch/mktemp-failure (rc=$rc)"
+  if [[ $rc != 0 && $err == *暫存檔* && ! -e $tmp/tcpdump-called && -e $tmp/.failed ]]; then
+    ok "ipwatch/mktemp-failure"
+  else bad "ipwatch/mktemp-failure (rc=$rc)"; fi
 }
 
 test_annotate

@@ -1,0 +1,15 @@
+---
+services:
+  smokeping:
+    image: lscr.io/linuxserver/smokeping:2.9.0-r0-ls192
+    container_name: smokeping
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Asia/Taipei
+    volumes:
+      - ./config:/config
+      - ./data:/data
+    ports:
+      - "${HOST_PORT:-80}:80"
+    restart: unless-stopped

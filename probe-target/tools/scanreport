@@ -5,7 +5,9 @@
 set -uo pipefail
 
 usage() {
-    cat >&2 <<'EOF'
+    local status=${1:-2} fd=2
+    [[ $status != 0 ]] || fd=1
+    cat >&"$fd" <<'EOF'
 用法：scanreport [YYYY-MM-DD | Nd] [--asn | --no-asn] [--dir DIR]
   不帶參數：今天
   YYYY-MM-DD：指定日期
@@ -14,7 +16,7 @@ usage() {
   --no-asn：不查詢 ASN／組織（預設，完全不連外）
   --dir：紀錄目錄（預設 /var/log/scanlog）
 EOF
-    exit 2
+    exit "$status"
 }
 
 fail() { echo "錯誤：$*" >&2; exit 1; }
@@ -26,7 +28,7 @@ while [[ $# -gt 0 ]]; do
         --asn) asn=1 ;;
         --no-asn) asn=0 ;;
         --dir) [[ $# -ge 2 && -n $2 ]] || usage; dir=$2; shift ;;
-        -h|--help) usage ;;
+        -h|--help) usage 0 ;;
         *) [[ -z $range ]] || usage; range=$1 ;;
     esac
     shift

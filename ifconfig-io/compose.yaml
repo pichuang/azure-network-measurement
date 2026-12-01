@@ -1,0 +1,8 @@
+services:
+  ifconfig:
+    image: docker.io/georgyo/ifconfig.io:202303260813
+    platform: linux/amd64
+    ports:
+      - "${HOST_PORT:-80}:8080"
+    env_file:
+      - ./.env

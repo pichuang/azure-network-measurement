@@ -2,3 +2,6 @@
 deadman/upstream/
 mtr/report/*
 smokeping/data/*
+dist/
+anm-*.tar.gz
+.bundle-tmp.*/
